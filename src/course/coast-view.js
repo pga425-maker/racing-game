@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import { createTerrain, createShoreMap, makeHeight } from './terrain.js';
+import { createTerrain, terrainMaterial, createShoreMap, makeHeight } from './terrain.js';
 import { createRoad } from './road-mesh.js';
 import { createScenery } from './scenery.js';
+import { blow } from './foliage.js';
 import { createOcean } from '../world/ocean.js';
 import { createSky, createSun, HAZE, SUN } from '../world/sky.js';
 import skyUrl from '../assets/coast/sky.hdr?url';
@@ -41,14 +42,18 @@ export async function createCoastView(scene, path) {
   scene.fog = new THREE.FogExp2(HAZE, 0.00042);
 
   const field = makeHeight(path);
+  const ground = { rock, rockNormal };
   const sun = createSun();
   const ocean = createOcean(SUN, createShoreMap(field));
   ocean.layers.set(1); // 차에는 물결 없는 바다가 대신 비친다
-  scene.add(createSky(), createMirrorSea(), sun, sun.target, ocean, createTerrain(path, field, { rock, rockNormal }), createRoad(path, { asphalt, asphaltNormal, asphaltArm }), createScenery(path, field));
+  const sky = createSky();
+  scene.add(sky, createMirrorSea(), sun, sun.target, ocean, createTerrain(path, field, terrainMaterial(ground)), createRoad(path, { asphalt, asphaltNormal, asphaltArm }), createScenery(path, field, terrainMaterial(ground, true)));
 
   return {
     update(dt, target) {
       ocean.update(dt);
+      blow(dt);
+      sky.update(dt);
       sun.follow(target);
     },
     setLevel: (level) => sun.setDetail(level.shadow),

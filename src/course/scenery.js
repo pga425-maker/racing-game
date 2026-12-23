@@ -1,20 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRandom, noise } from '../core/random.js';
+import { createFoliage, rockGeometry } from './foliage.js';
 import { REFLECT_ONLY } from '../world/reflections.js';
 
 const CHUNKS = 36; // 잘게 나눌수록 안 보이는 구간을 덜 그린다
-
-function blob(r, detail, seed, squash = 1) {
-  const g = new THREE.IcosahedronGeometry(r, detail);
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const k = 0.72 + 0.56 * noise(x * 2.3 / r + seed, y * 2.3 / r + z * 1.7 / r + seed * 2);
-    p.setXYZ(i, x * k, y * k * squash, z * k);
-  }
-  return g;
-}
 
 // 부위별 색을 넣는다. 아래쪽은 어둡게 해서 그늘진 느낌을 준다
 function paint(g, color, dark = 0.45) {
@@ -31,43 +21,6 @@ function paint(g, color, dark = 0.45) {
   g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
   g.deleteAttribute('uv');
   return g;
-}
-
-function bushGeometry() {
-  const parts = [];
-  for (const [x, y, z, r, s] of [[0, 0.35, 0, 0.6, 1], [0.5, 0.25, 0.2, 0.42, 5], [-0.42, 0.28, 0.25, 0.46, 9]]) {
-    parts.push(paint(blob(r, 1, s, 0.9).translate(x, y, z), 0x7f9044, 0.55));
-  }
-  return mergeGeometries(parts);
-}
-
-function grassGeometry() {
-  const pos = [], col = [];
-  const rnd = makeRandom(5);
-  const a = new THREE.Color(0x6a6a30), b = new THREE.Color(0xc2a868);
-  for (let i = 0; i < 9; i++) {
-    const t = rnd() * 6.28, r = rnd() * 0.22, h = 0.35 + rnd() * 0.45, w = 0.035, lean = 0.12 + rnd() * 0.22;
-    const x = Math.cos(t) * r, z = Math.sin(t) * r, px = -Math.sin(t) * w, pz = Math.cos(t) * w;
-    pos.push(x - px, 0, z - pz, x + px, 0, z + pz, x + Math.cos(t) * lean, h, z + Math.sin(t) * lean);
-    col.push(a.r, a.g, a.b, a.r, a.g, a.b, b.r, b.g, b.b);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-  return g;
-}
-
-function treeGeometry() {
-  const parts = [paint(new THREE.CylinderGeometry(0.12, 0.22, 3.6, 6).translate(0, 1.8, 0), 0x5b4632, 0.8)];
-  for (const [x, y, z, r, s] of [[0, 4.1, 0, 1.7, 2], [1.2, 3.7, 0.4, 1.2, 6], [-1.1, 3.8, 0.5, 1.25, 8], [0.1, 3.7, -1.2, 1.2, 11], [0.3, 4.8, 0.2, 1.1, 14]]) {
-    parts.push(paint(blob(r, 1, s, 0.62).translate(x, y, z), 0x7d9a4c, 0.45));
-  }
-  return mergeGeometries(parts);
-}
-
-function rockGeometry() {
-  return paint(blob(1, 2, 21, 0.75), 0x9a8064, 0.6);
 }
 
 // 놓을 곳 목록을 구간별로 나눠 한꺼번에 그린다
@@ -93,7 +46,7 @@ function scatter(group, geometry, material, items, { shadow = false, layer = 1, 
   }
 }
 
-export function createScenery(path, field) {
+export function createScenery(path, field, rockMaterial) {
   const group = new THREE.Group();
   const rnd = makeRandom(20);
   const { wall, height } = field;
@@ -108,17 +61,16 @@ export function createScenery(path, field) {
     sc.set(size * (0.85 + rnd() * 0.3), size * (0.8 + rnd() * 0.4), size * (0.85 + rnd() * 0.3));
     return { chunk: chunkOf(s), matrix: new THREE.Matrix4().compose(p, q, sc), color: tint };
   };
-  const green = () => new THREE.Color().setHSL(0.17 + rnd() * 0.09, 0.25 + rnd() * 0.3, 0.62 + rnd() * 0.25);
+  const green = () => new THREE.Color().setHSL(0.13 + rnd() * 0.13, 0.2 + rnd() * 0.35, 0.68 + rnd() * 0.24);
 
-  const plantMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
-  const grassMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
-
+  const plants = createFoliage();
+  const straw = () => new THREE.Color().setHSL(0.11 + rnd() * 0.06, 0.15 + rnd() * 0.3, 0.74 + rnd() * 0.24);
   const bushes = [], trees = [], grass = [], rocks = [];
   for (let s = 0; s < path.length; s += 1) {
     for (const side of [1, -1]) {
       const lush = noise(s * 0.03 + side * 50, 4);
       if (rnd() < 0.06 + lush * 0.3) bushes.push(plant(s, side * (wall + 1.7 + rnd() * rnd() * 14), 0.55 + rnd() * 0.9, green()));
-      for (let k = 0; k < 3; k++) if (rnd() < 0.3 + lush * 0.6) grass.push(plant(s + rnd(), side * (wall + 0.35 + rnd() * rnd() * 5), 0.7 + rnd() * 0.8, null));
+      for (let k = 0; k < 3; k++) if (rnd() < 0.3 + lush * 0.6) grass.push(plant(s + rnd(), side * (wall + 0.35 + rnd() * rnd() * 5), 0.65 + rnd() * 0.75, straw()));
       if (rnd() < 0.05) rocks.push(plant(s, side * (wall + 2.5 + rnd() * 8), 0.3 + rnd() * 0.9, green(), 0.3));
     }
     if (rnd() < 0.2) trees.push(plant(s, wall + 20 + rnd() * 60, 0.8 + rnd() * 0.7, green()));
@@ -134,11 +86,14 @@ export function createScenery(path, field) {
     rocks.push({ chunk: chunkOf(s), matrix: new THREE.Matrix4().compose(p.clone().setY(y + size * 0.1), q, sc.set(size, size * (0.6 + rnd() * 0.6), size)), color: null });
   }
   const ok = (list) => list.filter(Boolean);
-  scatter(group, bushGeometry(), plantMat, ok(bushes), { shadow: true });
-  scatter(group, treeGeometry(), plantMat, ok(trees), { shadow: true, mirror: true });
-  scatter(group, grassGeometry(), grassMat, ok(grass));
-  const white = new THREE.Color(1, 1, 1);
-  scatter(group, rockGeometry(), plantMat, ok(rocks).map((r) => ({ ...r, color: white })), { shadow: true, layer: 0 });
+  scatter(group, plants.bush, plants.bushLeaf, ok(bushes), { shadow: true });
+  plants.trees.forEach((kind, k) => {
+    const list = ok(trees).filter((_, i) => i % 2 === k);
+    scatter(group, kind.crown, plants.treeLeaf, list, { shadow: true, mirror: true });
+    scatter(group, kind.trunk, plants.bark, list.map((t) => ({ ...t, color: null })), { shadow: true });
+  });
+  scatter(group, plants.grass, plants.grassLeaf, ok(grass));
+  scatter(group, rockGeometry(), rockMaterial, ok(rocks).map((r) => ({ ...r, color: null })), { shadow: true, layer: 0 });
 
   roadside(group, path, wall, chunkOf);
   farAway(group);

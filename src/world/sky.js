@@ -8,10 +8,10 @@ export function createSky() {
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
-    uniforms: { sun: { value: SUN }, haze: { value: HAZE } },
+    uniforms: { sun: { value: SUN }, haze: { value: HAZE }, time: { value: 0 } },
     vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = p.xyww; }',
     fragmentShader: `
-      varying vec3 d; uniform vec3 sun; uniform vec3 haze;
+      varying vec3 d; uniform vec3 sun; uniform vec3 haze; uniform float time;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
         return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
@@ -24,8 +24,25 @@ export function createSky() {
         float s = max(dot(v, sun), 0.0);
         vec2 cp = v.xz / (y + 0.16);
         float c = fbm(cp * vec2(0.55, 1.5) + 4.0);
-        float wisps = smoothstep(0.52, 0.86, c) * smoothstep(0.02, 0.25, y) * 0.5;
+        float wisps = smoothstep(0.52, 0.86, c) * smoothstep(0.02, 0.25, y) * 0.3;
         col = mix(col, vec3(0.95, 0.97, 1.0), wisps);
+        // 뭉게구름: 해 쪽으로 조금 옮겨 다시 재서 밝은 면과 그늘을 나눈다
+        if (v.y > 0.012) {
+          vec2 q = v.xz / (v.y + 0.09) * 0.62 + vec2(time * 0.004, 7.3);
+          float big = n(q * 0.45 + 2.0);
+          float from = 0.60 - big * 0.2;
+          float dens = fbm(q);
+          float cover = smoothstep(from, from + 0.13, dens);
+          if (cover > 0.001) {
+            float toSun = fbm(q + normalize(sun.xz) * 0.16 + 0.02);
+            float lit = clamp(0.62 + (dens - toSun) * 3.2, 0.0, 1.0);
+            float thick = smoothstep(from + 0.05, from + 0.34, dens);
+            vec3 cloud = mix(vec3(0.52, 0.61, 0.73), vec3(1.12, 1.07, 1.0), lit) * (1.0 - 0.16 * thick * (1.0 - lit));
+            cloud += vec3(1.0, 0.85, 0.6) * pow(s, 10.0) * (1.0 - thick) * 0.7; // 해 근처 가장자리가 빛난다
+            cloud = mix(haze * 1.12, cloud, smoothstep(0.01, 0.2, v.y));
+            col = mix(col, cloud, cover * smoothstep(0.012, 0.09, v.y) * 0.92);
+          }
+        }
         col += vec3(1.0, 0.86, 0.66) * (pow(s, 6.0) * 0.12 + pow(s, 60.0) * 0.35 + pow(s, 900.0) * 3.0);
         col += vec3(1.0, 0.95, 0.85) * smoothstep(0.99982, 0.9999, s) * 40.0;
         gl_FragColor = vec4(col, 1.0);
@@ -36,6 +53,7 @@ export function createSky() {
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), mat);
   mesh.frustumCulled = false;
   mesh.renderOrder = -1;
+  mesh.update = (dt) => (mat.uniforms.time.value += dt);
   return mesh;
 }
 

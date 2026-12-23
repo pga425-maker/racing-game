@@ -69,9 +69,8 @@ export function makeHeight(path) {
   return { wall, locate, profile, height };
 }
 
-export function createTerrain(path, field, textures) {
+export function createTerrain(path, field, material) {
   const group = new THREE.Group();
-  const material = terrainMaterial(textures);
   const { wall, locate, profile } = field;
 
   // 1) 길 옆 띠: 촘촘해서 절벽이 또렷하다
@@ -144,14 +143,18 @@ function build(pos, edge, idx, material) {
   return mesh;
 }
 
-function terrainMaterial({ rock, rockNormal }) {
+// loose: 땅에서 떨어진 바위용. 풀과 흙이 섞이지 않는다
+export function terrainMaterial({ rock, rockNormal }, loose = false) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
+  mat.customProgramCacheKey = () => `land-${loose}`;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.tRock = { value: rock };
     sh.uniforms.tRockN = { value: rockNormal };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aEdge;\nvarying float vEdge;\nvarying vec3 vW;\nvarying vec3 vWN;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = aEdge; vW = position; vWN = normal;');
+      .replace('#include <common>', '#include <common>\n' + (loose ? '' : 'attribute float aEdge;\n') + 'varying float vEdge;\nvarying vec3 vW;\nvarying vec3 vWN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (loose
+        ? 'mat4 toWorld = modelMatrix * instanceMatrix; vEdge = 50.0; vW = (toWorld * vec4(position, 1.0)).xyz; vWN = mat3(toWorld) * normal;'
+        : 'vEdge = aEdge; vW = position; vWN = normal;'));
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D tRock, tRockN;
@@ -172,11 +175,14 @@ function terrainMaterial({ rock, rockNormal }) {
         float crack = smoothstep(0.0, 0.16, abs(sin(cq.y * 2.1 + sin(cq.x * 1.3) * 1.2))) * smoothstep(0.0, 0.10, abs(sin(cq.x * 1.55 + sin(cq.y * 1.1) * 1.6)));
         vec3 rockC = mix(vec3(0.27, 0.205, 0.15), vec3(0.50, 0.42, 0.33), clamp(d2 * 1.1 - 0.55 + strata * 0.35, 0.0, 1.0));
         rockC = mix(rockC, vec3(0.42, 0.26, 0.13), smoothstep(1.02, 1.25, n0) * 0.6);
-        rockC *= (0.3 + d1 * 0.62) * mix(0.66, 1.0, crack);
+        float band = smoothstep(0.25, 0.85, sin(vW.y * 0.62 + n0 * 4.5 + d2 * 1.4) * 0.5 + 0.5); // 지층
+        rockC = mix(rockC, vec3(0.54, 0.44, 0.33), band * 0.4);
+        rockC = mix(rockC, vec3(0.30, 0.29, 0.27), smoothstep(0.92, 0.74, n0) * 0.35); // 회색 바위가 섞인 곳
+        rockC *= (0.38 + d1 * 0.52) * mix(0.74, 1.0, crack);
         vec3 grassC = mix(vec3(0.165, 0.18, 0.055), vec3(0.37, 0.31, 0.13), clamp(d3 * 1.5 - 0.9 + d2 * 0.35, 0.0, 1.0)) * (0.35 + d1 * 0.62);
         vec3 dirtC = vec3(0.40, 0.29, 0.19) * (0.5 + d1 * 0.45);
         vec3 sandC = vec3(0.66, 0.55, 0.39) * (0.75 + d1 * 0.2);
-        float g = smoothstep(0.66, 0.86, up + (d2 - 1.0) * 0.12);
+        float g = smoothstep(0.6, 0.82, up + (d2 - 1.0) * 0.2)${loose ? ' * 0.25' : ''};
         vec3 col = mix(rockC, grassC, g);
         col = mix(dirtC, col, smoothstep(0.6, 3.4, vEdge + (d2 - 1.0) * 1.6));
         float beach = (1.0 - smoothstep(1.6, 3.6, vW.y + (d2 - 1.0))) * smoothstep(0.6, 0.85, up);
@@ -186,7 +192,7 @@ function terrainMaterial({ rock, rockNormal }) {
       .replace('#include <normal_fragment_maps>', `
         vec3 nn = tri(tRockN, 0.12, tw) * 2.0 - 1.0;
         vec3 n2 = tri(tRockN, 0.027, tw) * 2.0 - 1.0;
-        vec3 bump = vec3(nn.x + n2.x * 1.4, nn.y + n2.y * 1.4, 0.0) * mix(1.6, 0.5, g);
+        vec3 bump = vec3(nn.x + n2.x * 1.4, nn.y + n2.y * 1.4, 0.0) * mix(1.25, 0.5, g);
         normal = normalize(normal + (viewMatrix * vec4(bump.x, bump.y * 0.5, bump.y, 0.0)).xyz);`);
   };
   return mat;

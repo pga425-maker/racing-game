@@ -56,7 +56,8 @@ export function createOcean(sunDirection, shoreMap) {
       vec2 suv = (worldPosition.xz - vec2(${AREA.x0.toFixed(1)}, ${AREA.z0.toFixed(1)})) / vec2(${AREA.w.toFixed(1)}, ${AREA.h.toFixed(1)});
       float inside = step(0.0, suv.x) * step(suv.x, 1.0) * step(0.0, suv.y) * step(suv.y, 1.0);
       float depth = mix(10.0, 10.0 - texture2D(shoreMap, clamp(suv, 0.0, 1.0)).r * 14.0, inside);
-      vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );`)
+      float calm = mix(1.5, 0.45, smoothstep(60.0, 1100.0, length(eye - worldPosition.xyz))); // 멀리는 잔잔해서 줄무늬가 안 생긴다
+      vec3 surfaceNormal = normalize( noise.xzy * vec3( calm, 1.0, calm ) );`)
     .replace('vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;', `
       float shallow = exp(-max(depth, 0.0) * 0.42);
       vec3 body = mix(waterColor, vec3(0.07, 0.42, 0.44), shallow);
