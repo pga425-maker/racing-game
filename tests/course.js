@@ -1,4 +1,5 @@
 // 코스 시험: 한 바퀴 돌기, 500km/h로 벽 박기, 떨림. npm run test:course
+// 하나만 돌리기: node tests/course.js lap | fast | wall0 | wall1 | misc | flip
 import { Quaternion, Vector3 } from 'three';
 import { setup } from './physics.js';
 import { createCoastCourse } from '../src/course/coast.js';
@@ -8,6 +9,8 @@ const { course, car, run } = await setup(createCoastCourse);
 const { path } = course;
 const wall = path.cfg.roadHalf + path.cfg.shoulder;
 let bad = 0;
+const only = process.argv[2];
+const want = (name) => !only || name.startsWith(only) || only.startsWith(name);
 const fail = (m) => (bad++, console.log('  ✗', m));
 
 // 키보드처럼 켜고 끄는 단순 운전사
@@ -31,8 +34,8 @@ function check(label) {
   return true;
 }
 
-console.log('\n[한 바퀴]');
-{
+if (want('lap')) {
+  console.log('\n[한 바퀴]');
   const inp = {};
   let t = 0, far = 0, last = course.start.index, minGround = 4, air = 0, top = 0;
   let jolt = 0, pv = car.vel.y;
@@ -51,8 +54,8 @@ console.log('\n[한 바퀴]');
   if (far < path.count) bad++;
 }
 
-console.log('[500km/h 직선, 떨림]');
-{
+if (want('fast')) {
+  console.log('[500km/h 직선, 떨림]');
   driving.test500 = true;
   const p = path.pose(60, 0);
   course.setHint(p.index);
@@ -68,11 +71,14 @@ console.log('[500km/h 직선, 떨림]');
   console.log(`  속도 ${(car.speed * 3.6).toFixed(0)}, 차 높이 ${Math.min(...h).toFixed(3)}~${Math.max(...h).toFixed(3)}m, 한 칸 최대 변화 ${(step * 1000).toFixed(1)}mm, 최대 회전 ${Math.max(...r).toFixed(2)}`);
 }
 
-console.log('[500km/h 벽 박기]');
-{
+if (want('wall')) {
+  console.log('[500km/h 벽 박기]');
   let count = 0, ok = 0, maxSide = 0, snag = 0;
   const q = new Quaternion(), Y = new Vector3(0, 1, 0);
-  for (let s = 0; s < path.length; s += 53) {
+  const part = only === 'wall0' ? 0 : only === 'wall1' ? 1 : -1;
+  driving.test500 = true;
+  for (let s = 0, i = 0; s < path.length; s += 53, i++) {
+    if (part >= 0 && i % 2 !== part) continue;
     for (const deg of [-90, -60, -35, -15, -5, 5, 15, 35, 60, 90]) {
       const p = path.pose(s, 0);
       q.setFromAxisAngle(Y, (deg * Math.PI) / 180);
@@ -91,8 +97,8 @@ console.log('[500km/h 벽 박기]');
   console.log(`  ${ok}/${count}번 통과, 가장 바깥 ${maxSide.toFixed(2)}m (벽 ${wall}m), 살짝 스쳤는데 걸려 멈춘 횟수 ${snag}`);
 }
 
-console.log('[벽 긁기: 200km/h, 8도]');
-{
+if (want('misc')) {
+  console.log('[벽 긁기: 200km/h, 8도]');
   const Y = new Vector3(0, 1, 0);
   for (const deg of [-8, 8]) {
     const p = path.pose(200, 0);
@@ -103,6 +109,7 @@ console.log('[벽 긁기: 200km/h, 8도]');
     console.log(`  ${deg}도: 최저 ${(min * 3.6).toFixed(0)}, 2.5초 뒤 ${(car.vel.length() * 3.6).toFixed(0)}km/h, 차 기울기 ${car.up.y.toFixed(2)}`);
   }
 }
+if (want('misc')) {
 console.log('[R 리셋]');
 for (const s of [100, 900, 1600, 2300]) {
   const p = path.pose(s, 5);
@@ -114,6 +121,26 @@ for (const s of [100, 900, 1600, 2300]) {
   const at = path.nearest(car.pos);
   const dir = car.fwd.dot(path.tangents[at.index]);
   if (car.up.y < 0.95 || dir < 0.98 || Math.abs(at.side) > 5 || car.speed > 1) fail(`리셋 s=${s} up=${car.up.y} dir=${dir} side=${at.side} v=${car.speed}`);
+}
+}
+if (want('flip')) {
+console.log('[보통 속도로 벽 박기: 뒤집히는 정도]');
+for (const kmh of [100, 180, 260, 330]) {
+  let flips = 0, n = 0, keep = 0;
+  const q = new Quaternion(), Y = new Vector3(0, 1, 0);
+  for (let s = 0; s < path.length; s += 97) {
+    for (const deg of [-50, -30, -15, 15, 30, 50]) {
+      const p = path.pose(s, 0);
+      course.setHint(p.index);
+      car.place(p.pos, p.quat.multiply(q.setFromAxisAngle(Y, (deg * Math.PI) / 180)), kmh / 3.6);
+      run(2, { gas: 1 });
+      if (car.up.y < 0.5) flips++;
+      keep += (car.vel.length() * 3.6) / kmh;
+      n++;
+    }
+  }
+  console.log(`  ${kmh}km/h: ${n}번 중 ${flips}번 뒤집힘, 2초 뒤 속도 평균 ${((keep / n) * 100).toFixed(0)}%`);
+}
 }
 console.log(bad ? `실패 ${bad}개` : '전부 통과');
 process.exitCode = bad ? 1 : 0;

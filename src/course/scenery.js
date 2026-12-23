@@ -34,8 +34,8 @@ function paint(g, color, dark = 0.45) {
 
 function bushGeometry() {
   const parts = [];
-  for (const [x, y, z, r, s] of [[0, 0.35, 0, 0.6, 1], [0.5, 0.25, 0.2, 0.42, 5], [-0.42, 0.28, 0.25, 0.46, 9], [0.05, 0.25, -0.5, 0.42, 13]]) {
-    parts.push(paint(blob(r, 1, s, 0.9).translate(x, y, z), 0x5d6b2c));
+  for (const [x, y, z, r, s] of [[0, 0.35, 0, 0.6, 1], [0.5, 0.25, 0.2, 0.42, 5], [-0.42, 0.28, 0.25, 0.46, 9]]) {
+    parts.push(paint(blob(r, 1, s, 0.9).translate(x, y, z), 0x7f9044, 0.55));
   }
   return mergeGeometries(parts);
 }
@@ -60,7 +60,7 @@ function grassGeometry() {
 function treeGeometry() {
   const parts = [paint(new THREE.CylinderGeometry(0.12, 0.22, 3.6, 6).translate(0, 1.8, 0), 0x5b4632, 0.8)];
   for (const [x, y, z, r, s] of [[0, 4.1, 0, 1.7, 2], [1.2, 3.7, 0.4, 1.2, 6], [-1.1, 3.8, 0.5, 1.25, 8], [0.1, 3.7, -1.2, 1.2, 11], [0.3, 4.8, 0.2, 1.1, 14]]) {
-    parts.push(paint(blob(r, 1, s, 0.62).translate(x, y, z), 0x44592a, 0.35));
+    parts.push(paint(blob(r, 1, s, 0.62).translate(x, y, z), 0x7d9a4c, 0.45));
   }
   return mergeGeometries(parts);
 }
@@ -115,8 +115,8 @@ export function createScenery(path, field) {
   for (let s = 0; s < path.length; s += 1) {
     for (const side of [1, -1]) {
       const lush = noise(s * 0.03 + side * 50, 4);
-      if (rnd() < 0.1 + lush * 0.4) bushes.push(plant(s, side * (wall + 1.7 + rnd() * rnd() * 14), 0.55 + rnd() * 0.9, green()));
-      for (let k = 0; k < 4; k++) if (rnd() < 0.35 + lush * 0.6) grass.push(plant(s + rnd(), side * (wall + 0.35 + rnd() * rnd() * 5), 0.7 + rnd() * 0.8, null));
+      if (rnd() < 0.06 + lush * 0.3) bushes.push(plant(s, side * (wall + 1.7 + rnd() * rnd() * 14), 0.55 + rnd() * 0.9, green()));
+      for (let k = 0; k < 3; k++) if (rnd() < 0.3 + lush * 0.6) grass.push(plant(s + rnd(), side * (wall + 0.35 + rnd() * rnd() * 5), 0.7 + rnd() * 0.8, null));
       if (rnd() < 0.05) rocks.push(plant(s, side * (wall + 2.5 + rnd() * 8), 0.3 + rnd() * 0.9, green(), 0.3));
     }
     if (rnd() < 0.2) trees.push(plant(s, wall + 20 + rnd() * 60, 0.8 + rnd() * 0.7, green()));

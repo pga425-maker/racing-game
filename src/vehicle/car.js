@@ -141,7 +141,7 @@ export class Car {
     if (!input.brake || this.speed > 1.5) this.reversing = false;
 
     this.drift.step(dt, input);
-    const slide = this.wallTouch > 0 ? 0.35 : 1; // 벽에 닿은 동안은 바퀴가 옆으로 잘 미끄러지게
+    const slide = this.wallTouch > 0 ? 0.1 : 1; // 벽에 닿은 동안은 바퀴가 옆으로 잘 미끄러지게
     const drifting = this.drift.active;
 
     let force = 0;
@@ -157,14 +157,14 @@ export class Car {
     const handbrake = input.handbrake && !drifting ? driving.handbrakeDecel * mass : 0;
     for (const i of FRONT) {
       v.setWheelBrake(i, brake * 0.3 * dt);
-      v.setWheelFrictionSlip(i, this.drift.gripFront * slide);
+      v.setWheelFrictionSlip(i, this.drift.gripFront);
     }
     for (const i of REAR) {
       v.setWheelBrake(i, (brake * 0.2 + handbrake * 0.5) * dt);
       v.setWheelEngineForce(i, force / 2);
-      v.setWheelFrictionSlip(i, this.drift.gripRear * slide);
+      v.setWheelFrictionSlip(i, this.drift.gripRear);
     }
-    for (let i = 0; i < 4; i++) v.setWheelSideFrictionStiffness(i, driving.sideStiffness);
+    for (let i = 0; i < 4; i++) v.setWheelSideFrictionStiffness(i, driving.sideStiffness * slide);
 
     this.updateBoost(dt, input);
     this.airForces(dt, drag);

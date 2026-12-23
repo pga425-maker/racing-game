@@ -20,6 +20,7 @@ export const driving = {
   sideStiffness: 0.8, // 옆 방향 마찰의 단단함
   downforce: 0.9, // 300km/h에서 차 무게의 몇 배로 눌리는지
   wallHelp: 1.0, // 벽에 스칠 때 나란하게 돌려 주는 힘
+  wallUpright: 1.0, // 벽에 부딪힐 때 덜 뒤집히게 누르는 힘
   uprightHelp: 1.0, // 안 뒤집히게 잡는 약한 힘
 
   driftAssist: 0.9, // 드리프트 도움. 1 = 거의 안 돌아감, 0 = 도움 없음

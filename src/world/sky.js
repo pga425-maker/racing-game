@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 export const SUN = new THREE.Vector3(0.639, 0.614, 0.463).normalize(); // 하늘 사진 속 해와 같은 방향
-export const HAZE = new THREE.Color(0.62, 0.76, 0.86);
+export const HAZE = new THREE.Color(0.50, 0.68, 0.84);
 
 export function createSky() {
   const mat = new THREE.ShaderMaterial({
@@ -40,7 +40,7 @@ export function createSky() {
 }
 
 export function createSun() {
-  const light = new THREE.DirectionalLight(0xffedd2, 4.2);
+  const light = new THREE.DirectionalLight(0xffe6c4, 4.0);
   light.castShadow = true;
   light.shadow.mapSize.set(2048, 2048);
   const c = light.shadow.camera;

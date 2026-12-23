@@ -15,3 +15,30 @@ html, body { height: 100%; overflow: hidden; background: #0b0d10; color: #fff; f
 #pause p { margin-top: 10px; line-height: 1.9; font-size: 14px; color: #cfd6dd; text-align: center; }
 #pause b { color: #8fe6fa; margin-left: 8px; }
 .lil-gui.root { z-index: 30 !important; }
+
+#gauge { position: absolute; right: 28px; bottom: 24px; width: min(270px, 34vh); aspect-ratio: 1; color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, .55); container-type: inline-size; }
+#gauge svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#gauge .glass { fill: rgba(11, 13, 16, .34); }
+#gauge .ring { fill: none; stroke: rgba(255, 255, 255, .9); stroke-width: 3; }
+#gauge .redline { stroke: #ff5a45; stroke-width: 5; }
+#gauge .ticks line { stroke: #fff; }
+#gauge .ticks line.red { stroke: #ff5a45; }
+#gauge .ticks text { fill: #fff; font: 600 14px Saira, sans-serif; text-anchor: middle; }
+#gauge .ticks text.red { fill: #ff5a45; }
+#needle { stroke: #ff5a45; stroke-width: 4; stroke-linecap: round; }
+#speed { position: absolute; left: 0; right: 0; top: 35%; text-align: center; font: 800 23cqw/1 Saira, sans-serif; font-variant-numeric: tabular-nums; }
+#unit { position: absolute; left: 0; right: 0; top: 57%; text-align: center; font: 600 6cqw/1 Saira, sans-serif; opacity: .85; }
+#gear { position: absolute; left: 0; right: 0; top: 69%; text-align: center; font: 800 21cqw/1 Saira, sans-serif; }
+#mode { position: absolute; left: 0; right: 0; top: 91%; text-align: center; font-size: 5cqw; opacity: .8; }
+#leds { position: absolute; left: 12%; right: 12%; top: -14px; display: flex; gap: 3px; }
+#leds i { flex: 1; height: 7px; border-radius: 2px; background: rgba(11, 13, 16, .5); }
+#leds .g { background: #46e06a; box-shadow: 0 0 8px #46e06a; }
+#leds .y { background: #ffc63d; box-shadow: 0 0 8px #ffc63d; }
+#leds .r { background: #ff3b2a; box-shadow: 0 0 10px #ff3b2a; }
+#nitro { position: absolute; left: 50%; bottom: 34px; width: min(380px, 34vw); transform: translateX(-50%) skewX(-14deg); font: 800 15px Saira, sans-serif; letter-spacing: 2px; text-shadow: 0 1px 5px rgba(0, 0, 0, .6); }
+#nitro div { height: 12px; margin-top: 4px; background: rgba(11, 13, 16, .5); border: 1px solid rgba(255, 255, 255, .5); overflow: hidden; }
+#nitro i { display: block; height: 100%; background: linear-gradient(90deg, #3aa8e8, #8fe6fa); transform-origin: left; }
+#nitro.fill div { border-color: #8fe6fa; }
+#nitro.on div { box-shadow: 0 0 18px #8fe6fa; }
+#toast { position: absolute; left: 50%; top: 24%; transform: translate(-50%, 8px); font-size: 24px; font-weight: 800; font-style: italic; color: #8fe6fa; text-shadow: 0 2px 8px rgba(0, 0, 0, .6); opacity: 0; transition: .15s; }
+#toast.on { opacity: 1; transform: translate(-50%, 0); }

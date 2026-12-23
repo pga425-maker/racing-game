@@ -21,7 +21,7 @@ export function wallHelp(car, path, near, dt) {
   }
   car.wallSide = 0;
   if (Math.abs(out) > wall - 0.12) {
-    car.wallTouch = 0.12;
+    car.wallTouch = 0.2;
     car.wallSide = Math.sign(out);
   } else {
     car.wallTouch = Math.max(0, car.wallTouch - dt);
@@ -30,13 +30,22 @@ export function wallHelp(car, path, near, dt) {
   if (car.wallTouch > 0 && car.speed > 4 && car.up.y > 0.5) {
     const along = car.fwd.dot(tan);
     // 반대로 달리는 중이면 반대 방향에 맞춘다
-    v.copy(tan).multiplyScalar(along < 0 ? -1 : 1);
+    v.copy(tan).multiplyScalar(along < 0 ? -1 : 1).addScaledVector(left, -Math.sign(near.side) * 0.03); // 살짝 길 안쪽을 보게
     const err = Math.asin(Math.max(-1, Math.min(1, car.fwd.z * v.x - car.fwd.x * v.z)));
     if (Math.abs(along) > 0.5) {
       const want = Math.max(-2.5, Math.min(2.5, err * 9));
       const t = (want - car.ang.y) * 10 * driving.wallHelp * car.spec.mass * 1.9 * dt;
       car.body.applyTorqueImpulse({ x: 0, y: t, z: 0 }, true);
     }
+  }
+
+  // 벽에 닿은 동안만 옆으로 눕지 않게 눌러 준다 (공중제비까지 막지는 않는다)
+  if (car.wallTouch > 0 && car.up.y > 0.2) {
+    const k = 60 * driving.wallUpright * car.spec.mass * dt;
+    v.crossVectors(car.up, path.ups[near.index]).multiplyScalar(k);
+    v.x -= car.ang.x * k * 0.16;
+    v.z -= car.ang.z * k * 0.16;
+    car.body.applyTorqueImpulse({ x: v.x, y: 0, z: v.z }, true);
   }
 
   const limit = wall - width / 2 + 0.05;

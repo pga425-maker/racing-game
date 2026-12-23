@@ -10,10 +10,13 @@
 | @dimforge/rapier3d-compat 0.21 | 물리 | Apache-2.0 |
 | vite, lil-gui, stats-gl | 빌드, 조절 막대, fps | MIT |
 | Rapier 차량 예제 threejs.org/examples/physics_rapier_vehicle_controller.html | 차 물리 뼈대 | MIT |
-| Kenney Car Kit kenney.nl/assets/car-kit | 시험차 | CC0 |
+| 코드로 만든 가상의 차 (src/vehicle/car-view.js) | 시험차 | 우리 것 |
 | Poly Haven simons_town_road (1K~2K) | 해안 하늘과 빛 | CC0 |
 | Poly Haven clean_asphalt, seaside_rock | 도로, 절벽 | CC0 |
 | three.js Ocean 예제 | 바다 | MIT |
+
+Kenney Car Kit(kenney.nl/assets/car-kit, CC0)은 페이지에 noai 표시가 있어 받지 않았다. 쓸지는 강민이 정한다.
+바다 물결 무늬와 보이는 하늘은 코드로 만들었다. simons_town_road는 빛과 반사에만 쓴다(1K).
 
 받기가 막히면 간단한 상자 차로 먼저 만들고 강민에게 알린다.
 

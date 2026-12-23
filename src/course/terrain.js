@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { fbm, noise } from '../core/random.js';
 
+// 뾰족한 능선 모양 잡음 (-0.5~0.5)
+const ridge = (x, z) => {
+  const a = 1 - Math.abs(noise(x, z) * 2 - 1);
+  const b = 1 - Math.abs(noise(x * 2.3 + 11, z * 2.3 + 5) * 2 - 1);
+  return a * 0.65 + b * 0.35 - 0.5;
+};
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -36,6 +42,7 @@ export function makeHeight(path) {
     const edge = points[index].y + lefts[index].y * (inner ? wall : -wall) - 0.12;
     const rough = fbm(x * 0.07, z * 0.07, 4) - 0.5;
     const fine = fbm(x * 0.28 + 40, z * 0.28, 3) - 0.5;
+    const crag = ridge(x * 0.11 + 70, z * 0.11);
     if (inner) {
       const open = smooth(0.34, 0.62, noise(x * 0.0085 + 3, z * 0.0085 + 8));
       const cliff = 4 + open * 17;
@@ -43,7 +50,7 @@ export function makeHeight(path) {
       const rise = smooth(begin, begin + 6 + cliff * 0.35, e + rough * 5);
       const hill = smooth(12, 120, e) * (16 + 26 * fbm(x * 0.006, z * 0.006, 3));
       const face = rise * (1 - smooth(16, 30, e));
-      return edge + rise * cliff + hill + (rough * 7 + fine * 3.4) * face + (rough * 5 + fine * 1.2) * smooth(14, 30, e) + smooth(0, 4, e) * fine * 0.8;
+      return edge + rise * cliff + hill + (rough * 7 + fine * 3 + crag * 6.5) * face + (rough * 5 + fine * 1.2) * smooth(14, 30, e) + smooth(0, 4, e) * fine * 0.8;
     }
     const cove = smooth(0.5, 0.72, noise(x * 0.007 + 31, z * 0.007 + 5)); // 1이면 모래사장 쪽
     const begin = 3 + noise(x * 0.045 + 9, z * 0.045) * 7;
@@ -52,7 +59,7 @@ export function makeHeight(path) {
     const floor = 1.6 - smooth(begin + wide - 4, begin + wide + 60, e) * 11 + rough * 3;
     const y = edge + (floor - edge) * drop;
     const face = Math.sin(Math.min(1, Math.max(0, drop)) * Math.PI);
-    return y + (rough * 8 + fine * 4) * face - smooth(0, begin, e) * 0.5 + smooth(0.5, 3, e) * fine * 0.7;
+    return y + (rough * 8 + fine * 3 + crag * 7) * face - smooth(0, begin, e) * 0.5 + smooth(0.5, 3, e) * fine * 0.7;
   };
 
   const height = (x, z) => {
@@ -98,7 +105,7 @@ export function createTerrain(path, field, textures) {
   }
 
   // 2) 나머지 넓은 땅
-  const cell = 7;
+  const cell = 8;
   const nx = Math.round(AREA.w / cell), nz = Math.round(AREA.h / cell);
   const pos = [], edge = [], idx = [];
   for (let j = 0; j <= nz; j++) {
@@ -160,7 +167,12 @@ function terrainMaterial({ rock, rockNormal }) {
         float d3 = dot(texture2D(tRock, vW.xz * 0.0071).rgb, vec3(3.4));
         float up = normalize(vWN).y;
         float strata = sin(vW.y * 1.7 + d2 * 5.0 + vW.x * 0.03) * 0.5 + 0.5;
-        vec3 rockC = mix(vec3(0.40, 0.29, 0.185), vec3(0.56, 0.455, 0.33), clamp(d2 * 0.9 - 0.35 + strata * 0.35, 0.0, 1.0)) * (0.45 + d1 * 0.5);
+        vec2 cq = vec2(vW.x * 0.35 + vW.z * 0.35, vW.y * 0.5) + (d2 - 1.0) * 1.3;
+        float n0 = dot(tri(tRock, 0.011, tw), vec3(3.4));
+        float crack = smoothstep(0.0, 0.16, abs(sin(cq.y * 2.1 + sin(cq.x * 1.3) * 1.2))) * smoothstep(0.0, 0.10, abs(sin(cq.x * 1.55 + sin(cq.y * 1.1) * 1.6)));
+        vec3 rockC = mix(vec3(0.27, 0.205, 0.15), vec3(0.50, 0.42, 0.33), clamp(d2 * 1.1 - 0.55 + strata * 0.35, 0.0, 1.0));
+        rockC = mix(rockC, vec3(0.42, 0.26, 0.13), smoothstep(1.02, 1.25, n0) * 0.6);
+        rockC *= (0.3 + d1 * 0.62) * mix(0.66, 1.0, crack);
         vec3 grassC = mix(vec3(0.165, 0.18, 0.055), vec3(0.37, 0.31, 0.13), clamp(d3 * 1.5 - 0.9 + d2 * 0.35, 0.0, 1.0)) * (0.35 + d1 * 0.62);
         vec3 dirtC = vec3(0.40, 0.29, 0.19) * (0.5 + d1 * 0.45);
         vec3 sandC = vec3(0.66, 0.55, 0.39) * (0.75 + d1 * 0.2);
@@ -174,7 +186,7 @@ function terrainMaterial({ rock, rockNormal }) {
       .replace('#include <normal_fragment_maps>', `
         vec3 nn = tri(tRockN, 0.12, tw) * 2.0 - 1.0;
         vec3 n2 = tri(tRockN, 0.027, tw) * 2.0 - 1.0;
-        vec3 bump = vec3(nn.x + n2.x * 1.4, nn.y + n2.y * 1.4, 0.0) * mix(1.3, 0.5, g);
+        vec3 bump = vec3(nn.x + n2.x * 1.4, nn.y + n2.y * 1.4, 0.0) * mix(1.6, 0.5, g);
         normal = normalize(normal + (viewMatrix * vec4(bump.x, bump.y * 0.5, bump.y, 0.0)).xyz);`);
   };
   return mat;

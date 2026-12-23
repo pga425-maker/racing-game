@@ -56,11 +56,11 @@ export function createRoad(path, tex) {
       .replace('#include <map_fragment>', `#include <map_fragment>
         float big = texture2D(map, vMapUv * 0.043).g;
         float fine = diffuseColor.g;
-        diffuseColor.rgb = vec3(0.115, 0.115, 0.12) * (0.35 + fine * 3.2) * (0.72 + big * 1.6);
+        diffuseColor.rgb = vec3(0.062, 0.063, 0.067) * (0.35 + fine * 3.2) * (0.65 + big * 1.9);
         float sd = vRoad.x, along = vRoad.y;
         // 차가 자주 지나간 자리
         float worn = exp(-pow((abs(abs(sd) - 4.0) - 0.85) / 0.45, 2.0));
-        diffuseColor.rgb *= 1.0 - 0.18 * worn;
+        diffuseColor.rgb *= 1.0 - 0.22 * worn;
         float dash = smoothstep(0.02, 0.06, fract(along / 9.0)) * smoothstep(0.42, 0.38, fract(along / 9.0));
         dash = mix(dash, 0.36, smoothstep(2.0, 9.0, fwidth(along)));
         float paint = band(sd, 0.0, 0.085) * dash + band(abs(sd), 4.0, 0.06) * dash * 0.0 + band(abs(sd), ${(roadHalf - 0.35).toFixed(2)}, 0.09);
@@ -70,6 +70,8 @@ export function createRoad(path, tex) {
         float dust = smoothstep(${(roadHalf - 0.1).toFixed(2)}, ${(wall - 0.2).toFixed(2)}, abs(sd) + (big - 0.3) * 1.6);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.25, 0.17) * (0.5 + fine * 2.0), dust * 0.85);`);
   };
+  mat.roughness = 1.25;
+  mat.envMapIntensity = 0.7;
   const half = wall + 0.7;
   for (const g of extrude(path, [[half, -0.12], [wall, 0], [roadHalf, 0], [0, 0], [-roadHalf, 0], [-wall, 0], [-half, -0.12]])) {
     // 단면은 왼쪽에서 오른쪽으로 간다

@@ -1,0 +1,63 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { cameraConfig } from '../config/camera.js';
+
+// 가장자리 번짐과 바람 줄
+const SpeedShader = {
+  uniforms: { tDiffuse: { value: null }, blur: { value: 0 }, lines: { value: 0 }, boost: { value: 0 }, time: { value: 0 }, aspect: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `
+    varying vec2 vUv; uniform sampler2D tDiffuse; uniform float blur, lines, boost, time, aspect;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main() {
+      vec2 c = vUv - vec2(0.5, 0.54);
+      float r = length(c * vec2(aspect, 1.0)) / length(vec2(aspect, 1.0) * 0.5);
+      float amt = blur * smoothstep(0.28, 1.0, r) * 0.085;
+      vec3 col = vec3(0.0);
+      if (amt > 0.0005) {
+        float j = h(gl_FragCoord.xy) - 0.5;
+        for (int i = 0; i < 9; i++) col += texture2D(tDiffuse, vUv - c * amt * ((float(i) + j) / 8.0)).rgb;
+        col /= 9.0;
+      } else col = texture2D(tDiffuse, vUv).rgb;
+      if (lines > 0.01) {
+        float a = atan(c.y, c.x * aspect);
+        float id = floor(a * 38.0);
+        float sp = 2.2 + h(vec2(id, 1.0)) * 2.5;
+        float ph = fract(h(vec2(id, 7.0)) - time * sp);
+        float across = 1.0 - abs(fract(a * 38.0) - 0.5) * 2.0;
+        float seg = smoothstep(0.0, 0.05, r - 0.45 - ph * 0.75) * smoothstep(0.22, 0.05, r - 0.45 - ph * 0.75);
+        float on = step(0.72, h(vec2(id, floor(h(vec2(id, 7.0)) - time * sp))));
+        col += vec3(0.85, 0.95, 1.0) * seg * on * pow(across, 3.0) * lines * 0.22 * smoothstep(0.45, 0.9, r);
+      }
+      col *= 1.0 - 0.22 * smoothstep(0.55, 1.15, r);
+      col = mix(col, col * vec3(0.9, 1.02, 1.12), boost * 0.5 * smoothstep(0.2, 0.9, r));
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+};
+
+export function createEffects(renderer, scene, camera) {
+  const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+  const composer = new EffectComposer(renderer, target);
+  const speed = new ShaderPass(SpeedShader);
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(speed);
+  composer.addPass(new OutputPass());
+  const u = speed.uniforms;
+  return {
+    resize(w, h, ratio) {
+      composer.setPixelRatio(ratio);
+      composer.setSize(w, h);
+      u.aspect.value = w / h;
+    },
+    render(dt, speedK, boostK) {
+      u.time.value = (u.time.value + dt) % 100;
+      u.blur.value = (Math.max(0, speedK - 0.25) * 1.1 + boostK * 0.5) * cameraConfig.blur;
+      u.lines.value = (Math.max(0, speedK - 0.5) * 1.3 + boostK * 0.8) * cameraConfig.lines;
+      u.boost.value = boostK;
+      composer.render(dt);
+    },
+  };
+}

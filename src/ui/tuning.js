@@ -2,10 +2,12 @@
 import GUI from 'lil-gui';
 import Stats from 'stats-gl';
 import { driving } from '../config/driving.js';
+import { cameraConfig } from '../config/camera.js';
 
 const defaults = { ...driving };
+const camDefaults = { ...cameraConfig };
 
-export function createTuning({ car, course, renderer }) {
+export function createTuning({ car, course, renderer, chase }) {
   const stats = new Stats({ trackGPU: false, horizontal: true });
   document.body.appendChild(stats.dom);
   stats.init(renderer);
@@ -24,10 +26,16 @@ export function createTuning({ car, course, renderer }) {
       course.setHint?.(course.start.index);
       const p = course.start;
       car.place(p.pos, p.quat, 500 / 3.6);
+      chase.snap();
     },
     fillBoost: () => (car.boost = 1),
     copy: () => copyChanged(),
-    reset: () => Object.assign(driving, defaults) && car.applyTuning(),
+    reset() {
+      Object.assign(driving, defaults);
+      Object.assign(cameraConfig, camDefaults);
+      gui.controllersRecursive().forEach((c) => c.updateDisplay());
+      car.applyTuning();
+    },
   };
   test.add(actions, 'go500').name('▶ 출발선에서 500km/h로 바로 출발');
   test.add(actions, 'fillBoost').name('부스트 채우기');
@@ -64,12 +72,19 @@ export function createTuning({ car, course, renderer }) {
   add(boost, 'boostDrain', 0.05, 1, 0.01, '쓰는 빠르기');
   add(boost, 'boostFill', 0.02, 0.6, 0.01, '차는 빠르기');
 
+  const cam = gui.addFolder('카메라와 속도감');
+  for (const [k, min, max, step, name] of [
+    ['yawLag', 1, 20, 0.5, '따라오는 빠르기'], ['driftLook', 0, 1, 0.05, '드리프트 때 보는 방향'], ['fovSpeed', 0, 20, 1, '속도로 넓어짐'],
+    ['fovBoost', 0, 15, 1, '부스트로 넓어짐'], ['shake', 0, 3, 0.1, '흔들림'], ['blur', 0, 2, 0.1, '번짐'], ['lines', 0, 2, 0.1, '바람 줄'],
+  ]) cam.add(cameraConfig, k, min, max, step).name(name);
+
   const susp = gui.addFolder('서스펜션');
   add(susp, 'suspStiffness', 20, 150, 1, '세기');
   add(susp, 'suspDamping', 0.05, 1, 0.01, '흔들림 잡기');
   add(susp, 'suspLength', 0.15, 0.5, 0.01, '길이');
   add(susp, 'comHeight', 0.1, 0.8, 0.01, '무게중심 높이');
-  for (const f of [grip, boost, susp]) f.close();
+  for (const f of [grip, boost, cam, susp]) f.close();
+  gui.close(); // 제목을 누르면 펼쳐진다
 
   gui.add(actions, 'reset').name('처음 값으로');
   const copyButton = gui.add(actions, 'copy').name('📋 바뀐 값 복사');
@@ -80,6 +95,7 @@ export function createTuning({ car, course, renderer }) {
 
   async function copyChanged() {
     const changed = Object.fromEntries(Object.entries(driving).filter(([k, v]) => k !== 'test500' && v !== defaults[k]));
+    for (const [k, v] of Object.entries(cameraConfig)) if (v !== camDefaults[k]) changed[k] = v;
     const text = JSON.stringify(changed, null, 2);
     let ok = true;
     try {
