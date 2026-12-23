@@ -4,12 +4,14 @@ import Stats from 'stats-gl';
 import { driving } from '../config/driving.js';
 import { cameraConfig } from '../config/camera.js';
 import { sound } from '../config/sound.js';
+import { graphics } from '../config/graphics.js';
 import { effects } from '../config/effects.js';
 
 const defaults = { ...driving };
 const camDefaults = { ...cameraConfig };
 const soundDefaults = { ...sound };
 const fxDefaults = { ...effects };
+const lookDefaults = { ...graphics };
 
 export function createTuning({ car, course, renderer, chase }) {
   const stats = new Stats({ trackGPU: false, horizontal: true });
@@ -39,6 +41,7 @@ export function createTuning({ car, course, renderer, chase }) {
       Object.assign(cameraConfig, camDefaults);
       Object.assign(sound, soundDefaults);
       Object.assign(effects, fxDefaults);
+      Object.assign(graphics, lookDefaults);
       gui.controllersRecursive().forEach((c) => c.updateDisplay());
       car.applyTuning();
     },
@@ -95,12 +98,17 @@ export function createTuning({ car, course, renderer, chase }) {
   fx.add(effects, 'smokeLife', 0.3, 4, 0.1).name('연기 남는 시간(초)');
   fx.add(effects, 'marks', 0, 1, 0.02).name('자국 진하기');
 
+  const look = gui.addFolder('차 화질');
+  for (const [k, max, name] of [['reflect', 2, '반사 밝기'], ['contact', 1, '차 밑 그늘'], ['flakes', 0.4, '페인트 가루'], ['bloom', 1, '빛 번짐'], ['bloomFrom', 4, '번지기 시작하는 밝기'], ['contrast', 1.4, '대비'], ['saturation', 1.5, '색 진하기']]) {
+    look.add(graphics, k, 0, max, 0.01).name(name);
+  }
+
   const susp = gui.addFolder('서스펜션');
   add(susp, 'suspStiffness', 20, 150, 1, '세기');
   add(susp, 'suspDamping', 0.05, 1, 0.01, '흔들림 잡기');
   add(susp, 'suspLength', 0.15, 0.5, 0.01, '길이');
   add(susp, 'comHeight', 0.1, 0.8, 0.01, '무게중심 높이');
-  for (const f of [grip, boost, cam, audio, fx, susp]) f.close();
+  for (const f of [grip, boost, cam, audio, fx, look, susp]) f.close();
   gui.close(); // 제목을 누르면 펼쳐진다
 
   gui.add(actions, 'reset').name('처음 값으로');
@@ -113,7 +121,7 @@ export function createTuning({ car, course, renderer, chase }) {
   async function copyChanged() {
     const changed = Object.fromEntries(Object.entries(driving).filter(([k, v]) => k !== 'test500' && v !== defaults[k]));
     for (const [k, v] of Object.entries(cameraConfig)) if (v !== camDefaults[k]) changed[k] = v;
-    for (const [now, first] of [[sound, soundDefaults], [effects, fxDefaults]]) for (const [k, v] of Object.entries(now)) if (v !== first[k]) changed[k] = v;
+    for (const [now, first] of [[sound, soundDefaults], [effects, fxDefaults], [graphics, lookDefaults]]) for (const [k, v] of Object.entries(now)) if (v !== first[k]) changed[k] = v;
     const text = JSON.stringify(changed, null, 2);
     let ok = true;
     try {

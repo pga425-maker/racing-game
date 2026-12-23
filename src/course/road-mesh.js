@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { REFLECT_ONLY } from '../world/reflections.js';
 
 const v = new THREE.Vector3();
 
@@ -89,6 +90,7 @@ export function createRoad(path, tex) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.layers.set(1);
+      mesh.layers.enable(REFLECT_ONLY);
       group.add(mesh);
     }
   }

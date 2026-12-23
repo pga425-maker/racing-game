@@ -42,7 +42,6 @@ export function createSky() {
 export function createSun() {
   const light = new THREE.DirectionalLight(0xffe6c4, 4.0);
   light.castShadow = true;
-  light.shadow.mapSize.set(2048, 2048);
   const c = light.shadow.camera;
   const R = 55;
   c.left = c.bottom = -R;
@@ -50,12 +49,19 @@ export function createSun() {
   c.near = 10;
   c.far = 420;
   light.shadow.bias = -0.0004;
-  light.shadow.normalBias = 0.12;
   // 그림자가 차를 따라다니되, 칸에 맞춰 움직여서 떨리지 않게 한다
   const view = new THREE.Matrix4().lookAt(SUN, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
   const inv = view.clone().invert();
   const p = new THREE.Vector3();
-  const texel = (R * 2) / 2048;
+  let texel = 1;
+  light.setDetail = (size) => { // 그림자 그림의 가로세로 칸 수
+    light.shadow.mapSize.set(size, size);
+    light.shadow.map?.dispose();
+    light.shadow.map = null;
+    texel = (R * 2) / size;
+    light.shadow.normalBias = texel * 1.5;
+  };
+  light.setDetail(2048);
   light.follow = (target) => {
     p.copy(target).applyMatrix4(inv);
     p.x = Math.round(p.x / texel) * texel;

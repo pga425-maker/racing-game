@@ -11,6 +11,14 @@ import asphaltNormalUrl from '../assets/coast/asphalt_nor_gl.jpg';
 import asphaltArmUrl from '../assets/coast/asphalt_arm.jpg';
 import rockUrl from '../assets/coast/rock_Diffuse.jpg';
 import rockNormalUrl from '../assets/coast/rock_nor_gl.jpg';
+import { REFLECT_ONLY } from '../world/reflections.js';
+
+// 차에 비치는 그림에만 나오는 단순한 바다
+function createMirrorSea() {
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.10, 0.24, 0.34) }));
+  sea.layers.set(REFLECT_ONLY);
+  return sea;
+}
 
 // 해안 도로의 겉모습을 만든다. 물리와는 따로 논다.
 // 겹(layer) 1번 물체는 바다에 비치지 않는다(빠르게 하려고).
@@ -35,12 +43,14 @@ export async function createCoastView(scene, path) {
   const field = makeHeight(path);
   const sun = createSun();
   const ocean = createOcean(SUN, createShoreMap(field));
-  scene.add(createSky(), sun, sun.target, ocean, createTerrain(path, field, { rock, rockNormal }), createRoad(path, { asphalt, asphaltNormal, asphaltArm }), createScenery(path, field));
+  ocean.layers.set(1); // 차에는 물결 없는 바다가 대신 비친다
+  scene.add(createSky(), createMirrorSea(), sun, sun.target, ocean, createTerrain(path, field, { rock, rockNormal }), createRoad(path, { asphalt, asphaltNormal, asphaltArm }), createScenery(path, field));
 
   return {
     update(dt, target) {
       ocean.update(dt);
       sun.follow(target);
     },
+    setLevel: (level) => sun.setDetail(level.shadow),
   };
 }

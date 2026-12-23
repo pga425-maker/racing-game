@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRandom, noise } from '../core/random.js';
+import { REFLECT_ONLY } from '../world/reflections.js';
 
-const CHUNKS = 14;
+const CHUNKS = 36; // 잘게 나눌수록 안 보이는 구간을 덜 그린다
 
 function blob(r, detail, seed, squash = 1) {
   const g = new THREE.IcosahedronGeometry(r, detail);
@@ -70,7 +71,7 @@ function rockGeometry() {
 }
 
 // 놓을 곳 목록을 구간별로 나눠 한꺼번에 그린다
-function scatter(group, geometry, material, items, { shadow = false, layer = 1 } = {}) {
+function scatter(group, geometry, material, items, { shadow = false, layer = 1, mirror = false } = {}) {
   const buckets = new Map();
   for (const it of items) {
     const list = buckets.get(it.chunk) ?? [];
@@ -87,6 +88,7 @@ function scatter(group, geometry, material, items, { shadow = false, layer = 1 }
     mesh.castShadow = shadow;
     mesh.receiveShadow = true;
     mesh.layers.set(layer);
+    if (mirror) mesh.layers.enable(REFLECT_ONLY); // 차에 비친다
     group.add(mesh);
   }
 }
@@ -133,7 +135,7 @@ export function createScenery(path, field) {
   }
   const ok = (list) => list.filter(Boolean);
   scatter(group, bushGeometry(), plantMat, ok(bushes), { shadow: true });
-  scatter(group, treeGeometry(), plantMat, ok(trees), { shadow: true, layer: 0 });
+  scatter(group, treeGeometry(), plantMat, ok(trees), { shadow: true, mirror: true });
   scatter(group, grassGeometry(), grassMat, ok(grass));
   const white = new THREE.Color(1, 1, 1);
   scatter(group, rockGeometry(), plantMat, ok(rocks).map((r) => ({ ...r, color: white })), { shadow: true, layer: 0 });
@@ -168,7 +170,7 @@ function roadside(group, path, wall, chunkOf) {
     new THREE.CylinderGeometry(0.05, 0.06, 2.6, 6).rotateZ(Math.PI / 2 - 0.12).translate(-1.25, 8.5, 0),
     new THREE.BoxGeometry(0.75, 0.1, 0.28).translate(-2.7, 8.63, 0),
   ]);
-  scatter(group, lamp, metal, lamps, { shadow: true });
+  scatter(group, lamp, metal, lamps, { shadow: true, mirror: true });
 
   const signs = { 1: [], '-1': [] };
   for (let s = 0; s < path.length; s += 11) {
@@ -183,7 +185,7 @@ function roadside(group, path, wall, chunkOf) {
     const geo = mergeGeometries([
       new THREE.PlaneGeometry(1.35, 1.35).rotateY(Math.PI).translate(0, 1.75, -0.02),
     ]);
-    scatter(group, geo, mat, signs[dir], { shadow: true });
+    scatter(group, geo, mat, signs[dir], { shadow: true, mirror: true });
     scatter(group, new THREE.BoxGeometry(0.09, 2.3, 0.05).translate(0, 1.15, 0.03), metal, signs[dir], {});
   }
 }

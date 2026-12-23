@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { driving } from '../config/driving.js';
+import { dressCar } from './car-materials.js';
+import { createContactShadow } from './contact-shadow.js';
 import carUrl from '../assets/cars/test-car.glb?url';
 
 // 시험차 겉모습. 직접 만든 가상의 차라 실제 차와 상관없다.
@@ -11,8 +13,10 @@ export async function loadCarModel() {
 }
 
 export class CarView {
-  constructor(scene, car, model, color = 0xd9281a) {
+  constructor(scene, car, model, shine, color = 0xd9281a) {
     this.car = car;
+    this.shine = shine; // 반사와 재질이 함께 쓰는 값
+    dressCar(model, shine);
     this.group = new THREE.Group();
     this.shell = new THREE.Group(); // 기울어지는 차체
     this.group.add(this.shell);
@@ -21,6 +25,8 @@ export class CarView {
     this.lastVel = new THREE.Vector3();
     this.acc = new THREE.Vector3();
     this.build(model, color);
+    this.under = createContactShadow(car.spec.wheel);
+    this.group.add(this.under);
     this.group.traverse((o) => o.isMesh && o.layers.set(1));
     scene.add(this.group);
   }
@@ -95,8 +101,15 @@ export class CarView {
       w.spin.rotation.x = w.angle * w.dir;
     });
 
+    const { uGround, uTouch, uSpin } = this.shine;
+    uGround.value = this.wheels.reduce((sum, w) => sum + w.pivot.position.y / 4, 0) - car.spec.wheel.radius;
+    uTouch.value += ((car.grounded ? 1 : 0) - uTouch.value) * Math.min(1, dt * 12);
+    uSpin.value = Math.abs(car.speed / car.spec.wheel.radius);
+    this.under.setGround(uGround.value, uTouch.value);
+    this.group.updateMatrixWorld();
+
     const braking = (input.brake && !car.reversing) || (input.handbrake && !car.drift.active);
-    this.tail.emissiveIntensity += ((braking ? 1.5 : 0.3) - this.tail.emissiveIntensity) * Math.min(1, dt * 25);
+    this.tail.emissiveIntensity += ((braking ? 5 : 0.6) - this.tail.emissiveIntensity) * Math.min(1, dt * 25);
     this.heat = Math.max(0, this.heat - dt * 7);
     for (const f of this.flames) {
       f.visible = car.boosting || this.heat > 0;

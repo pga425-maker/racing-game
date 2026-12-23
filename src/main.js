@@ -12,6 +12,9 @@ import { ChaseCamera } from './camera/chase.js';
 import { createFlatCourse } from './course/flat.js';
 import { createCoastCourse } from './course/coast.js';
 import { createCoastView } from './course/coast-view.js';
+import { CarReflections } from './world/reflections.js';
+import { levels } from './config/graphics.js';
+import { settings, saveSettings } from './core/settings.js';
 import { createEffects } from './world/effects.js';
 import { TireSmoke } from './world/smoke.js';
 import { SkidMarks } from './world/skid-marks.js';
@@ -36,8 +39,9 @@ async function boot() {
   camera.layers.enable(1); // 1번 겹: 바다에 비치지 않는 물체
   const effects = createEffects(renderer, scene, camera);
 
+  if (!levels[settings.graphics]) settings.graphics = 'high';
   const resize = () => {
-    const ratio = Math.min(devicePixelRatio, 1.5);
+    const ratio = Math.min(devicePixelRatio, levels[settings.graphics].ratio);
     renderer.setPixelRatio(ratio);
     renderer.setSize(innerWidth, innerHeight, false);
     effects.resize(innerWidth, innerHeight, ratio);
@@ -54,7 +58,15 @@ async function boot() {
 
   const car = new Car(world, cars.test);
   car.place(course.start.pos, course.start.quat);
-  const view = new CarView(scene, car, carModel);
+  const mirror = new CarReflections(renderer, scene);
+  const applyGraphics = () => {
+    const level = levels[settings.graphics];
+    for (const part of [mirror, effects, scenery]) part?.setLevel(level);
+    resize();
+    return level.name;
+  };
+  applyGraphics();
+  const view = new CarView(scene, car, carModel, mirror.uniforms);
   const chase = new ChaseCamera(camera, car, course.path);
   const slip = new Slip(car, course.path);
   const smoke = new TireSmoke(scene);
@@ -67,6 +79,13 @@ async function boot() {
   let tuning = null;
 
   const pause = new PauseMenu({
+    graphicsName: levels[settings.graphics].name,
+    onGraphics() {
+      const names = Object.keys(levels);
+      settings.graphics = names[(names.indexOf(settings.graphics) + 1) % names.length];
+      saveSettings();
+      return applyGraphics();
+    },
     onRestart() {
       course.setHint?.(course.start.index);
       car.place(course.start.pos, course.start.quat);
@@ -119,13 +138,14 @@ async function boot() {
       scenery?.update(t, view.group.position);
       hud.update(car, events);
       renderer.info.reset();
+      mirror.update(view.group);
       effects.render(t, chase.speedK, chase.boostK);
       tuning?.update();
     },
   });
 
   if (import.meta.env.DEV) {
-    window.__game = { THREE, car, view, chase, world, input, scene, renderer, camera, course, effects, slip, smoke, marks, sound };
+    window.__game = { mirror, THREE, car, view, chase, world, input, scene, renderer, camera, course, effects, slip, smoke, marks, sound };
     const { createTuning } = await import('./ui/tuning.js');
     tuning = createTuning({ car, course, renderer, chase });
   }

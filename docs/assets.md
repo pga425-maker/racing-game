@@ -25,6 +25,7 @@ Kenney Car Kit(kenney.nl/assets/car-kit, CC0)은 페이지에 noai 표시가 있
 - 고른 재료는 art/takes/에 있다. 엔진은 sweep-7(가속), rev-0(감속), idle-2(공회전)에서 잘랐다. 주문한 글은 art/ai_sounds.py에 있다.
 - 엔진의 거친 고음만 실제 녹음 art/recordings/v8.wav에서 얹는다(CC0, FFKoenigsegg20012017, freesound.org/s/339137. lumina-sfx 스킬에 들어 있던 것).
 - 타이어 연기는 three.quarks 0.18(MIT).
+- 빛 번짐은 three에 들어 있는 UnrealBloomPass(MIT). 색 보정은 직접 짰다. postprocessing은 따로 필요 없어서 쓰지 않는다.
 - freesound.org와 opengameart.org는 Claude가 받아 가는 것을 막아 두었다. 거기 소리가 필요하면 강민이 직접 받는다.
 
 소리를 다시 만들 때: `sh .tools/start.sh`로 AI를 켜고(이 PC 안에서만 접속됨) `python art/ai_sounds.py 이름`, 끝나면 AI를 바로 끈다. 고른 것을 art/takes/에 넣고 `python art/sounds.py`.
@@ -33,7 +34,6 @@ Kenney Car Kit(kenney.nl/assets/car-kit, CC0)은 페이지에 noai 표시가 있
 받기가 막히면 간단한 상자 차로 먼저 만들고 강민에게 알린다.
 
 ## 나중에 쓸 것
-- 빛 번짐, 색 보정: postprocessing
 - 나무: EZ-Tree, @three.ez/instanced-mesh (MIT), Kenney Nature Kit (CC0)
 - 서킷 소품: Kenney Racing Kit (CC0)
 - 모델 압축: gltfpack

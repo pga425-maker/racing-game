@@ -2,15 +2,17 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { cameraConfig } from '../config/camera.js';
+import { graphics } from '../config/graphics.js';
 
-// 가장자리 번짐과 바람 줄
+// 가장자리 번짐, 바람 줄, 색감
 const SpeedShader = {
-  uniforms: { tDiffuse: { value: null }, blur: { value: 0 }, lines: { value: 0 }, boost: { value: 0 }, time: { value: 0 }, aspect: { value: 1 } },
+  uniforms: { tDiffuse: { value: null }, blur: { value: 0 }, lines: { value: 0 }, boost: { value: 0 }, time: { value: 0 }, aspect: { value: 1 }, contrast: { value: 1 }, saturation: { value: 1 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
-    varying vec2 vUv; uniform sampler2D tDiffuse; uniform float blur, lines, boost, time, aspect;
+    varying vec2 vUv; uniform sampler2D tDiffuse; uniform float blur, lines, boost, time, aspect, contrast, saturation;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
       vec2 c = vUv - vec2(0.5, 0.54);
@@ -32,6 +34,8 @@ const SpeedShader = {
         float on = step(0.72, h(vec2(id, floor(h(vec2(id, 7.0)) - time * sp))));
         col += vec3(0.85, 0.95, 1.0) * seg * on * pow(across, 3.0) * lines * 0.22 * smoothstep(0.45, 0.9, r);
       }
+      col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, saturation);
+      col = 0.18 * pow(max(col, 0.0) / 0.18, vec3(contrast));
       col *= 1.0 - 0.22 * smoothstep(0.55, 1.15, r);
       col = mix(col, col * vec3(0.9, 1.02, 1.12), boost * 0.5 * smoothstep(0.2, 0.9, r));
       gl_FragColor = vec4(col, 1.0);
@@ -43,10 +47,19 @@ export function createEffects(renderer, scene, camera) {
   const composer = new EffectComposer(renderer, target);
   const speed = new ShaderPass(SpeedShader);
   composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(undefined, graphics.bloom, graphics.bloomRadius, graphics.bloomFrom);
+  // 아주 밝은 점 하나가 화면 전체로 번쩍이지 않게 자른다
+  const filter = bloom.materialHighPassFilter;
+  filter.fragmentShader = filter.fragmentShader.replace(/vec4 texel = ([^;]+);/, 'vec4 texel = min($1, vec4(8.0));')
+    .replace(/luminance\([^)]*\)/, 'max(texel.r, max(texel.g, texel.b)) * 0.75'); // 빨간 브레이크등도 번지게 가장 센 색으로 잰다
+  composer.addPass(bloom);
   composer.addPass(speed);
   composer.addPass(new OutputPass());
   const u = speed.uniforms;
   return {
+    setLevel(level) {
+      bloom.enabled = level.bloom;
+    },
     resize(w, h, ratio) {
       composer.setPixelRatio(ratio);
       composer.setSize(w, h);
@@ -57,6 +70,11 @@ export function createEffects(renderer, scene, camera) {
       u.blur.value = (Math.max(0, speedK - 0.25) * 1.1 + boostK * 0.5) * cameraConfig.blur;
       u.lines.value = (Math.max(0, speedK - 0.5) * 1.3 + boostK * 0.8) * cameraConfig.lines;
       u.boost.value = boostK;
+      u.contrast.value = graphics.contrast;
+      u.saturation.value = graphics.saturation;
+      bloom.strength = graphics.bloom;
+      bloom.threshold = graphics.bloomFrom;
+      bloom.radius = graphics.bloomRadius;
       composer.render(dt);
     },
   };
