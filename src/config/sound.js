@@ -2,8 +2,8 @@
 export const sound = {
   master: 0.8,
   engine: 0.75,
-  wind: 1.0,
-  tire: 0.55,
+  wind: 1.2,
+  tire: 0.45,
   turbo: 0.5,
   pop: 0.7, // 배기구 "펑"
   boost: 0.6,

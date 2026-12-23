@@ -57,8 +57,8 @@ def engine(rpm, load, seed):
         x = np.tanh(x * drive * 1.1 + .22) - np.tanh(.22)  # 세게 밀릴수록 거칠어진다
         out = out + x
     X = np.fft.rfft(out)
-    X = X * hp(f, 95) * peak(f, 125, 1.2, .8) * peak(f, 310, 1.6, .7) * peak(f, 900, 1.4, .55 if load else .2) * peak(f, 2300, 1.1, .8 if load else .15)
-    X = X * lp(f, 6500 if load else 2600, 2)
+    X = X * hp(f, 95) * peak(f, 125, 1.2, .8) * peak(f, 310, 1.6, .7) * peak(f, 900, 1.4, .55 if load else .2) * peak(f, 2500, .9, 2.0 if load else .3)
+    X = X * lp(f, 9000 if load else 3000, 2)
     ex = np.fft.irfft(X, n); ex /= ex.std()
     # 흡기: 밟을 때만 크게
     I = np.fft.rfft(np.tanh(intake / intake.std() * .9))

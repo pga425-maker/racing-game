@@ -3,7 +3,7 @@ import { BatchedRenderer, ConstantValue, IntervalValue, ParticleSystem, PointEmi
 import { effects as cfg } from '../config/effects.js';
 
 const SMOKE = [0.95, 0.96, 0.98];
-const DUST = [0.55, 0.43, 0.30];
+const DUST = [0.80, 0.66, 0.49];
 const matrix = new THREE.Matrix4();
 const p = new THREE.Vector3();
 
@@ -121,7 +121,7 @@ export class TireSmoke {
   puff(dt, s, w, car) {
     const speed = car.vel.length();
     // 흙 위에서는 그냥 굴러도 먼지가 조금 난다
-    const a = !w.on ? 0 : w.dirt ? Math.max(w.smoke, Math.min(0.5, (speed - 8) / 60)) : w.smoke > 0.12 ? w.smoke : 0;
+    const a = !w.on ? 0 : w.dirt ? Math.max(w.smoke, Math.min(0.9, (speed - 5) / 32)) : w.smoke > 0.12 ? w.smoke : 0;
     if (a <= 0 || !s.live || s.last.distanceToSquared(w.pos) > 100) {
       s.live = a > 0;
       s.last.copy(w.pos);

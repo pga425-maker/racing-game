@@ -18,17 +18,24 @@
 Kenney Car Kit(kenney.nl/assets/car-kit, CC0)은 페이지에 noai 표시가 있어 받지 않았다. 쓸지는 강민이 정한다.
 바다 물결 무늬와 보이는 하늘은 코드로 만들었다. simons_town_road는 빛과 반사에만 쓴다(1K).
 
+## 2단계에 쓴 것
+| 재료 | 쓰는 곳 | 라이선스 |
+|---|---|---|
+| 코드로 만든 소리 (art/sounds.py → src/assets/sounds/) | 엔진, 배기 펑 | 우리 것 |
+| earshot의 tyres/screech로 계산한 소리 | 타이어 끼익 | 출처 표시 없이 써도 됨 |
+| three.quarks 0.18 | 타이어 연기 | MIT |
+
+엔진 녹음(Engine Simulator)과 OpenGameArt 타이어 녹음은 쓰지 않고 코드로 만들기로 강민이 정했다(2026-12-23).
+바람, 바퀴 구르는 소리, 터보, 부스트는 게임 안에서 바로 만든다(src/audio/car-sound.js).
+
 받기가 막히면 간단한 상자 차로 먼저 만들고 강민에게 알린다.
 
 ## 나중에 쓸 것
-- 연기, 불꽃: three.quarks (MIT)
 - 빛 번짐, 색 보정: postprocessing
 - 나무: EZ-Tree, @three.ez/instanced-mesh (MIT), Kenney Nature Kit (CC0)
 - 서킷 소품: Kenney Racing Kit (CC0)
 - 모델 압축: gltfpack
-- 타이어 소리: opengameart.org/content/car-tire-squeal-skid-loop (CC-BY 3.0, 출처 표시)
 - 엔진 소리 섞는 코드 참고: github.com/markeasting/engine-audio (코드 MIT. 안의 녹음은 출처가 없어 쓰지 않음)
-- 엔진 녹음: Engine Simulator(github.com/ange-yaghi/engine-sim)로 회전수별 소리를 직접 녹음
 - 가상 슈퍼카 모델 V12 Goblin: sketchfab.com/models/0a20e49ad5774d778567cb5c3f345786 (CC BY). Sketchfab 가입이 아직이라 강민이 나중에 받는다. 재촉하지 않는다.
 
 ## 쓰지 않는 것
