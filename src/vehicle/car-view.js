@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { driving } from '../config/driving.js';
 import { dressCar } from './car-materials.js';
 import { createContactShadow } from './contact-shadow.js';
+import { BoostFire } from './boost-fire.js';
 import carUrl from '../assets/cars/test-car.glb?url';
 
 // 시험차 겉모습. 직접 만든 가상의 차라 실제 차와 상관없다.
@@ -16,6 +17,7 @@ export class CarView {
   constructor(scene, car, model, shine, color = 0xd9281a) {
     this.car = car;
     this.shine = shine; // 반사와 재질이 함께 쓰는 값
+    Object.assign(shine, { uFire: { value: new THREE.Color(0, 0, 0) }, uPipe: { value: 0 }, uExits: { value: [new THREE.Vector3(), new THREE.Vector3()] } }); // 불빛, 배기구 열, 차 기준 배기구 자리
     dressCar(model, shine);
     this.group = new THREE.Group();
     this.shell = new THREE.Group(); // 기울어지는 차체
@@ -27,6 +29,7 @@ export class CarView {
     this.build(model, color);
     this.under = createContactShadow(car.spec.wheel);
     this.group.add(this.under);
+    this.fire = new BoostFire(scene, this.group, this.inner, this.exits, shine);
     this.group.traverse((o) => o.isMesh && o.layers.set(1));
     scene.add(this.group);
   }
@@ -49,14 +52,8 @@ export class CarView {
     inner.add(part('shell'));
     this.shell.add(inner);
 
-    this.heat = 0; // 변속 불꽃 남은 세기
-    this.flames = ['exhaust_L', 'exhaust_R'].map((name) => {
-      const flame = new THREE.Mesh(flameGeometry(), flameMaterial());
-      flame.position.copy(part(name).position);
-      flame.visible = false;
-      inner.add(flame);
-      return flame;
-    });
+    this.inner = inner;
+    this.exits = ['exhaust_L', 'exhaust_R'].map((name) => part(name).position.clone());
 
     const x = wheel.track / 2;
     for (const [wx, wz] of [[x, wheel.front], [-x, wheel.front], [x, wheel.rear], [-x, wheel.rear]]) {
@@ -110,40 +107,11 @@ export class CarView {
 
     const braking = (input.brake && !car.reversing) || (input.handbrake && !car.drift.active);
     this.tail.emissiveIntensity += ((braking ? 5 : 0.6) - this.tail.emissiveIntensity) * Math.min(1, dt * 25);
-    this.heat = Math.max(0, this.heat - dt * 7);
-    for (const f of this.flames) {
-      f.visible = car.boosting || this.heat > 0;
-      const k = 0.85 + Math.random() * 0.4;
-      const w = car.boosting ? 1 : 0.9 + this.heat * 0.5;
-      f.scale.set(w, w, k * (car.boosting ? 0.7 + Math.min(1, car.speed / 60) * 0.6 : 0.25 + this.heat * 0.45));
-      f.material.uniforms.hot.value = car.boosting ? 0 : 1;
-    }
+    this.fire.update(dt, car, uGround.value);
   }
 
   // 배기구 "펑": 짧은 주황 불꽃
   flash(power) {
-    this.heat = Math.max(this.heat, power);
+    this.fire.flash(power);
   }
-}
-
-function flameGeometry() {
-  return new THREE.ConeGeometry(0.05, 0.8, 14, 6, true).rotateX(-Math.PI / 2).translate(0, 0, -0.4);
-}
-
-function flameMaterial() {
-  return new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
-    uniforms: { hot: { value: 0 } },
-    vertexShader: 'varying float t; void main(){ t = -position.z / 0.8; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying float t; uniform float hot; void main(){
-      vec3 c = mix(vec3(1.6, 2.4, 3.2), vec3(0.12, 0.5, 2.6), smoothstep(0.0, 0.45, t));
-      c = mix(c, mix(vec3(3.2, 2.0, 0.8), vec3(2.4, 0.5, 0.06), smoothstep(0.0, 0.5, t)), hot);
-      gl_FragColor = vec4(c * pow(1.0 - t, 1.6) * 0.9, 1.0);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }`,
-  });
 }

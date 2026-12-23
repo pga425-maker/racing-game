@@ -10,6 +10,22 @@ const HEAD = `
   float h11(float p) { p = fract(p * 0.1031); p *= p + 33.33; return fract(p * (p + p)); }
   vec3 h33(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
   float near(float size) { return 1.0 - smoothstep(0.25, 0.9, length(fwidth(vCarL)) / size); } // 멀면 무늬를 지운다
+  uniform vec3 uFire, uExits[2]; uniform float uPipe;
+  // 배기구 불꽃이 뒤쪽 차체에 비치는 빛과 달아오른 배기구
+  vec3 fireLight(vec3 color) {
+    vec3 lp = (uCarInv * vec4(vCarW, 1.0)).xyz, sum = vec3(0.0); float hot = 0.0;
+    if (lp.z > -1.2) return sum;
+    vec3 n = normalize(vCarN + 1e-5);
+    for (int i = 0; i < 2; i++) {
+      vec3 to = uExits[i] + vec3(0.0, 0.0, -0.28) - lp;
+      float d2 = dot(to, to);
+      sum += (color + 0.03) * uFire * max(dot(n, to) / sqrt(d2 + 1e-4) * 0.8 + 0.2, 0.0) * 0.12 / (d2 + 0.03);
+      vec3 q = lp - uExits[i];
+      float tip = 1.0 - smoothstep(0.045, 0.062, length(q.xy));
+      hot = max(hot, tip * smoothstep(0.14, -0.02, q.z));
+    }
+    return mix(sum, vec3(1.5, 0.2, 0.012), hot * uPipe);
+  }
   uniform mat3 normalMatrix;
   vec3 tilt(vec3 n, vec3 slope) { return normalize(n - normalMatrix * slope); } // slope: 부품 기준으로 높아지는 쪽
 `;
@@ -153,6 +169,7 @@ function dress(m, uniforms) {
         #ifdef USE_COLOR
           carShade = smoothstep(0.25, 0.9, vColor.r);
         #endif`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fireLight(diffuseColor.rgb);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${detail}`);
     if (!MIRROR.includes('return carReflect(') || !SHADOW.includes('i < 16')) console.error('차 반사나 그림자를 넣지 못했다: three 버전이 바뀌었는지 확인');
   };

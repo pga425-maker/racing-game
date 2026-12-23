@@ -139,7 +139,7 @@ async function boot() {
       hud.update(car, events);
       renderer.info.reset();
       mirror.update(view.group);
-      effects.render(t, chase.speedK, chase.boostK);
+      effects.render(t, chase.speedK, chase.boostK, view.fire.project(camera));
       tuning?.update();
     },
   });

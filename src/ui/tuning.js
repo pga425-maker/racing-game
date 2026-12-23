@@ -98,6 +98,11 @@ export function createTuning({ car, course, renderer, chase }) {
   fx.add(effects, 'smokeLife', 0.3, 4, 0.1).name('연기 남는 시간(초)');
   fx.add(effects, 'marks', 0, 1, 0.02).name('자국 진하기');
 
+  const flame = gui.addFolder('부스트 불꽃');
+  for (const [k, name] of [['boostLength', '길이'], ['boostBright', '밝기'], ['boostGlow', '비치는 빛'], ['boostSparks', '불똥'], ['boostHaze', '아지랑이']]) {
+    flame.add(effects, k, 0, 2, 0.05).name(name);
+  }
+
   const look = gui.addFolder('차 화질');
   for (const [k, max, name] of [['reflect', 2, '반사 밝기'], ['contact', 1, '차 밑 그늘'], ['flakes', 0.4, '페인트 가루'], ['bloom', 1, '빛 번짐'], ['bloomFrom', 4, '번지기 시작하는 밝기'], ['contrast', 1.4, '대비'], ['saturation', 1.5, '색 진하기']]) {
     look.add(graphics, k, 0, max, 0.01).name(name);
@@ -108,7 +113,7 @@ export function createTuning({ car, course, renderer, chase }) {
   add(susp, 'suspDamping', 0.05, 1, 0.01, '흔들림 잡기');
   add(susp, 'suspLength', 0.15, 0.5, 0.01, '길이');
   add(susp, 'comHeight', 0.1, 0.8, 0.01, '무게중심 높이');
-  for (const f of [grip, boost, cam, audio, fx, look, susp]) f.close();
+  for (const f of [grip, boost, cam, audio, fx, flame, look, susp]) f.close();
   gui.close(); // 제목을 누르면 펼쳐진다
 
   gui.add(actions, 'reset').name('처음 값으로');
