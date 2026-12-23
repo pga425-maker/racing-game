@@ -20,4 +20,22 @@ export const driving = {
   sideStiffness: 0.8, // 옆 방향 마찰의 단단함
   downforce: 0.9, // 300km/h에서 차 무게의 몇 배로 눌리는지
   uprightHelp: 1.0, // 안 뒤집히게 잡는 약한 힘
+
+  driftAssist: 0.9, // 드리프트 도움. 1 = 거의 안 돌아감, 0 = 도움 없음
+  driftAngle: 27, // 가만히 뒀을 때 유지하는 각도(도)
+  driftMaxAngle: 48, // 안쪽으로 계속 꺾었을 때 최대 각도
+  driftKick: 1.5, // Space를 톡 눌렀을 때 뒤가 도는 세기
+  driftGripRear: 1.35, // 미끄러지는 동안 뒷바퀴 마찰
+  driftTurn: 1.0, // 드리프트 중 길이 휘는 정도
+  driftSpeedLoss: 1.0, // 드리프트 중 속도가 줄어드는 정도
+  handbrakeDecel: 11, // Space를 오래 누를 때 감속
+
+  boostAccel: 11, // m/s²
+  boostTopSpeed: 400, // km/h
+  boostDrain: 0.28, // 초당 쓰는 양 (통 전체 = 1)
+  boostFill: 0.15, // 드리프트로 초당 차는 양
+
+  autoGear: true, // 끄면 수동
+  autoReturn: 3, // 자동일 때 Q/E 뒤 자동으로 돌아오는 시간(초)
+  test500: false, // 시험용 500km/h 엔진
 };

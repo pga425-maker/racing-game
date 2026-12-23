@@ -6,6 +6,7 @@ import { cars } from './config/cars.js';
 import { Car } from './vehicle/car.js';
 import { CarView } from './vehicle/car-view.js';
 import { createFlatCourse } from './course/flat.js';
+import { PauseMenu } from './ui/pause.js';
 
 const loading = document.getElementById('loading');
 
@@ -30,23 +31,47 @@ async function boot() {
   const view = new CarView(scene, car);
   const input = new Input();
   const back = new THREE.Vector3();
+  let tuning = null;
+
+  const restart = () => {
+    car.place(course.start.pos, course.start.quat);
+    car.boost = 0.6;
+  };
+  const pause = new PauseMenu({ onRestart: restart });
+  const actions = {
+    reset() {
+      const p = course.nearest(car.pos, true);
+      car.place(p.pos, p.quat);
+    },
+    gearUp: () => car.gearbox.shift(1, Math.abs(car.speed), true),
+    gearDown: () => car.gearbox.shift(-1, Math.abs(car.speed), true),
+    handbrakeTap: () => car.drift.tap(),
+    pause: () => pause.toggle(),
+    camera() {},
+  };
 
   startLoop((fn) => renderer.setAnimationLoop(fn), {
     step(dt) {
+      for (const name of input.takePresses()) if (!pause.open || name === 'pause') actions[name]();
+      if (pause.open) return;
       car.step(dt, input.drive());
       world.step();
       car.readState();
     },
     render(dt, alpha) {
-      input.takePresses();
-      view.update(alpha);
+      view.update(pause.open ? 1 : alpha);
       back.set(0, 2.2, -7).applyQuaternion(view.group.quaternion);
       camera.position.copy(view.group.position).add(back);
       camera.lookAt(view.group.position);
       renderer.render(scene, camera);
+      tuning?.update();
     },
   });
-  if (import.meta.env.DEV) window.__game = { car, world, input, scene, renderer };
+  if (import.meta.env.DEV) {
+    window.__game = { car, world, input, scene, renderer, camera, course };
+    const { createTuning } = await import('./ui/tuning.js');
+    tuning = createTuning({ car, course, renderer });
+  }
   loading.classList.add('done');
 }
 

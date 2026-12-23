@@ -1,0 +1,10 @@
+import { setup } from './physics.js';
+const { car, run } = await setup();
+console.log('\nTRACE');
+const v0=+process.argv[2]||45;
+car.place({x:0,y:0,z:0},{x:0,y:0,z:0,w:1},v0); car.boost=0;
+let T=0,lastH=null,next=0;
+const phase=(name,sec,inp)=>{console.log('--',name);run(sec,inp,()=>{T+=1/120;const h=Math.atan2(car.vel.x,car.vel.z);const pr=lastH==null?0:(h-lastH)*120;lastH=h;if(T>=next){next+=.1;console.log(T.toFixed(1),car.drift.active?'D':'.', 'ang',(Math.atan2(-car.vel.dot(car.left),car.speed)*57.3).toFixed(1).padStart(6),'yaw',car.ang.y.toFixed(2).padStart(5),'path',pr.toFixed(2).padStart(5),'R',Math.abs(car.vel.length()/pr).toFixed(0).padStart(5),'km/h',(car.vel.length()*3.6).toFixed(0),'roll',(Math.asin(car.left.y)*57.3).toFixed(1),'gear',car.gearbox.gear, 'gnd',car.grounded);}});};
+phase('steer',.3,{gas:1,steer:1}); car.drift.tap();
+phase('tap',.1,{gas:1,steer:1,handbrake:true});
+phase('W',2,{gas:1}); phase('W+in',.6,{gas:1,steer:1}); phase('W',.8,{gas:1}); phase('counter',.7,{gas:1,steer:-1}); phase('W',1,{gas:1});

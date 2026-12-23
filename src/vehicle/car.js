@@ -1,6 +1,8 @@
 import { Quaternion, Vector3 } from 'three';
 import { RAPIER } from '../core/physics.js';
 import { driving } from '../config/driving.js';
+import { Gearbox } from './gearbox.js';
+import { Drift } from './drift.js';
 
 // 차 좌표: 앞 +Z, 위 +Y, 왼쪽 +X. 바퀴 순서: 앞왼, 앞오, 뒤왼, 뒤오
 const FRONT = [0, 1];
@@ -51,6 +53,10 @@ export class Car {
     this.speed = 0; // 앞 방향 m/s
     this.grounded = 0;
     this.reversing = false;
+    this.gearbox = new Gearbox(spec);
+    this.drift = new Drift(this);
+    this.boost = 0.6; // 0~1
+    this.boosting = false;
     this.applyTuning();
     this.readState();
   }
@@ -106,6 +112,9 @@ export class Car {
     this.body.setLinvel(f, true);
     this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     this.steer = 0;
+    this.reversing = false;
+    this.drift.stop(true);
+    this.gearbox.reset(Math.abs(speed));
     this.readState();
     this.prevPos.copy(this.pos);
     this.prevQuat.copy(this.quat);
@@ -129,31 +138,50 @@ export class Car {
     if (input.brake && this.speed < 0.6 && !input.gas) this.reversing = true;
     if (!input.brake || this.speed > 1.5) this.reversing = false;
 
+    this.drift.step(dt, input);
+    const drifting = this.drift.active;
+
     let force = 0;
     let brake = 0;
+    const engine = this.gearbox.step(dt, speed, this.reversing ? 0 : input.gas, drifting);
     if (this.reversing) {
       force = this.speed > -12 ? -mass * 6 : 0;
     } else {
-      if (input.gas) force = this.speed < -0.5 ? 0 : this.engineForce(speed);
+      if (input.gas && this.speed >= -0.5) force = drifting ? 0 : Math.min(engine, mass * 9.5);
       if (input.brake || (input.gas && this.speed < -0.5)) brake = driving.brakeDecel * mass;
       else if (!input.gas) brake = (speed < 1.5 ? 4 : driving.engineBrake) * mass;
     }
-    for (const i of FRONT) v.setWheelBrake(i, brake * 0.3 * dt);
-    for (const i of REAR) {
-      v.setWheelBrake(i, brake * 0.2 * dt);
-      v.setWheelEngineForce(i, force / 2);
+    const handbrake = input.handbrake && !drifting ? driving.handbrakeDecel * mass : 0;
+    for (const i of FRONT) {
+      v.setWheelBrake(i, brake * 0.3 * dt);
+      v.setWheelFrictionSlip(i, this.drift.gripFront);
     }
-    for (const i of FRONT) v.setWheelFrictionSlip(i, driving.gripFront);
-    for (const i of REAR) v.setWheelFrictionSlip(i, driving.gripRear);
+    for (const i of REAR) {
+      v.setWheelBrake(i, (brake * 0.2 + handbrake * 0.5) * dt);
+      v.setWheelEngineForce(i, force / 2);
+      v.setWheelFrictionSlip(i, this.drift.gripRear);
+    }
     for (let i = 0; i < 4; i++) v.setWheelSideFrictionStiffness(i, driving.sideStiffness);
 
+    this.updateBoost(dt, input);
     this.airForces(dt, drag);
     v.updateVehicle(dt);
   }
 
-  engineForce(speed) {
-    const { power, mass } = this.spec;
-    return Math.min((power * 1000 * driving.enginePower) / Math.max(speed, 1), mass * 9);
+  updateBoost(dt, input) {
+    const sp = this.vel.length();
+    if (this.drift.active) {
+      const amount = clamp(this.drift.angle / 0.45, 0.3, 1.5) * clamp(sp / 35, 0.4, 1.5);
+      this.boost = Math.min(1, this.boost + driving.boostFill * amount * dt);
+    }
+    this.boosting = input.boost && this.boost > 0 && !this.reversing && this.speed > -1;
+    if (!this.boosting) return;
+    this.boost = Math.max(0, this.boost - driving.boostDrain * dt);
+    const top = driving.boostTopSpeed / 3.6;
+    const fade = clamp((top - sp) / 12, 0, 1);
+    // 드리프트 중에는 나아가는 방향으로, 평소에는 차 앞쪽으로 민다
+    const dir = this.drift.active && sp > 5 ? this.vel.clone().normalize() : this.fwd;
+    if (this.grounded) this.push(dir, this.spec.mass * driving.boostAccel * fade + this.spec.drag * sp * sp * 0.4 * fade, dt);
   }
 
   updateSteer(dt, input, speed) {
@@ -161,7 +189,7 @@ export class Car {
     const slow = 1 / (1 + speed / 60); // 빠를수록 천천히 꺾인다
     const d = input.steer - this.steer;
     this.steer += clamp(d, -rate * slow * dt, rate * slow * dt);
-    this.steerAngle = this.steer * this.maxSteer(speed);
+    this.steerAngle = this.drift.active ? this.drift.steerAngle() : this.steer * this.maxSteer(speed);
     for (const i of FRONT) this.vehicle.setWheelSteering(i, this.steerAngle);
   }
 

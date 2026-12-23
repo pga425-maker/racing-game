@@ -5,3 +5,13 @@ html, body { height: 100%; overflow: hidden; background: #0b0d10; color: #fff; f
 #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #0b0d10; font-size: 48px; font-weight: 800; font-style: italic; letter-spacing: 4px; transition: opacity .4s; }
 #loading.done { opacity: 0; pointer-events: none; }
 #loading.error { font-size: 20px; letter-spacing: 0; font-style: normal; text-align: center; padding: 40px; }
+
+#pause { position: fixed; inset: 0; display: none; place-items: center; background: rgba(11, 13, 16, .55); backdrop-filter: blur(6px); z-index: 20; }
+#pause.open { display: grid; }
+#pause .panel { display: grid; gap: 14px; justify-items: center; padding: 36px 48px; border-radius: 14px; background: rgba(11, 13, 16, .6); border: 1px solid rgba(255, 255, 255, .25); }
+#pause h1 { font-size: 34px; font-style: italic; font-weight: 800; margin-bottom: 6px; }
+#pause button { width: 260px; padding: 13px; border: 0; background: rgba(255, 255, 255, .82); color: #1b2530; font: inherit; font-size: 18px; font-weight: 700; transform: skewX(-10deg); cursor: pointer; }
+#pause button.on, #pause button:hover { background: #ff5a45; color: #fff; }
+#pause p { margin-top: 10px; line-height: 1.9; font-size: 14px; color: #cfd6dd; text-align: center; }
+#pause b { color: #8fe6fa; margin-left: 8px; }
+.lil-gui.root { z-index: 30 !important; }

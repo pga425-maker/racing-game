@@ -41,3 +41,20 @@ for (const v of [15, 30, 50, 80]) {
   const slip = Math.atan2(car.vel.dot(car.left), car.speed);
   console.log(`${kmh(v)}에서 끝까지 꺾기: 속도 ${kmh(car.vel.length())} 회전 ${car.ang.y.toFixed(2)}rad/s 반경 ${(car.vel.length() / car.ang.y).toFixed(0)}m 미끄럼각 ${(slip * 57.3).toFixed(1)}도 기울기 ${car.up.y.toFixed(3)} 땅 ${car.grounded}`);
 }
+
+console.log('\n[드리프트]');
+for (const v of [18, 30, 45, 60, 80]) {
+  car.place({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }, v);
+  car.boost = 0;
+  const log = [];
+  const D = () => (car.drift.active ? 'D' : '-') + (Math.atan2(-car.vel.dot(car.left), car.speed) * 57.3).toFixed(0);
+  run(0.4, { gas: 1, steer: 1 });
+  car.drift.tap();
+  run(0.12, { gas: 1, steer: 1, handbrake: true });
+  for (const [name, sec, inp] of [['W+안쪽', 1.0, { gas: 1, steer: 1 }], ['W만', 1.5, { gas: 1 }], ['W만', 1.5, { gas: 1 }], ['톡 반대', 0.2, { gas: 1, steer: -1 }], ['W만', 0.5, { gas: 1 }], ['반대 쭉', 0.8, { gas: 1, steer: -1 }], ['W만', 0.6, { gas: 1 }]]) {
+    let r = 0, n = 0;
+    run(sec, inp, () => { r += Math.abs(car.ang.y); n++; });
+    log.push(`${name} ${D()}도 ${kmh(car.vel.length())}km/h 반경${(car.vel.length() / (r / n)).toFixed(0)}`);
+  }
+  console.log(kmh(v), '|', log.join(' | '), '| 부스트', car.boost.toFixed(2));
+}
