@@ -19,21 +19,16 @@ Kenney Car Kit(kenney.nl/assets/car-kit, CC0)은 페이지에 noai 표시가 있
 바다 물결 무늬와 보이는 하늘은 코드로 만들었다. simons_town_road는 빛과 반사에만 쓴다(1K).
 
 ## 2단계에 쓴 것
-소리는 실제 녹음을 art/sounds.py로 다듬어 만든다(2026-12-23, 코드로만 만든 첫 소리를 강민이 전부 바꾸자고 함).
-녹음은 lumina-sfx 스킬에 들어 있던 것이고 모두 CC0(출처 표시 없이 써도 됨)다. 원본은 art/recordings/에 있다.
+소리는 AI로 재료를 만들고 art/sounds.py로 다듬는다(2026-12-23, 강민이 설치된 스킬과 AI로 전부 다시 만들자고 함).
 
-| 파일 | 쓰는 곳 | 만든 사람 | 주소 |
-|---|---|---|---|
-| v8.wav | 엔진 | FFKoenigsegg20012017 | freesound.org/s/339137 |
-| tire-1, tire-2.wav | 타이어 | therisingorder | freesound.org/s/271337 |
-| turbo.wav | 터보 바람 빠지는 소리 | EwanPenman11 | freesound.org/s/659544 |
-| bang-1, bang-2.wav | 배기 "펑" | moosegravy | freesound.org/s/435405 |
-| roar.wav | 부스트 | ikbenraar, Sandermotions | freesound.org/s/322178, 275990 |
-| asphalt.wav | 바퀴 구르는 소리 | orlandorizo | freesound.org/s/591079 |
-
-- roar.wav는 lumina-sfx가 녹음 두 개를 섞어 만든 것이다. 게임에 넣어도 되지만 소리 모음으로 따로 나눠 주면 안 된다.
-- 바람 소리는 계산해서 만든다. 타이어 연기는 three.quarks 0.18(MIT).
+- AI: Stable Audio 3 small sfx(Stability AI 커뮤니티 라이선스. 만든 소리는 우리 것이고, 1년 매출 100만 달러 아래면 무료). music-sfx 스킬의 순서대로 ComfyUI 0.49.0에서 돌린다.
+- 고른 재료는 art/takes/에 있다. 엔진은 sweep-7(가속), rev-0(감속), idle-2(공회전)에서 잘랐다. 주문한 글은 art/ai_sounds.py에 있다.
+- 엔진의 거친 고음만 실제 녹음 art/recordings/v8.wav에서 얹는다(CC0, FFKoenigsegg20012017, freesound.org/s/339137. lumina-sfx 스킬에 들어 있던 것).
+- 타이어 연기는 three.quarks 0.18(MIT).
 - freesound.org와 opengameart.org는 Claude가 받아 가는 것을 막아 두었다. 거기 소리가 필요하면 강민이 직접 받는다.
+
+소리를 다시 만들 때: `sh .tools/start.sh`로 AI를 켜고(이 PC 안에서만 접속됨) `python art/ai_sounds.py 이름`, 끝나면 AI를 바로 끈다. 고른 것을 art/takes/에 넣고 `python art/sounds.py`.
+.tools/(약 5.8GB)는 강민 PC에만 있고 GitHub에 올리지 않는다. 지워도 게임은 그대로 된다.
 
 받기가 막히면 간단한 상자 차로 먼저 만들고 강민에게 알린다.
 

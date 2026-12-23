@@ -235,7 +235,7 @@ export class CarSound {
     let k = 0;
     while (k < RPMS.length - 2 && rpm > RPMS[k + 1]) k++;
     const mix = clamp(Math.log(rpm / RPMS[k]) / Math.log(RPMS[k + 1] / RPMS[k]), 0, 1);
-    const size = (0.42 + 0.58 * level ** 0.8) * cfg.engine;
+    const size = (0.5 + 0.5 * level ** 0.8) * cfg.engine;
     for (const l of this.layers) {
       const near = l.i === k ? 1 - mix : l.i === k + 1 ? mix : 0;
       const w = l.load ? Math.sqrt(this.load) : Math.sqrt(1 - this.load) * cfg.offGas;

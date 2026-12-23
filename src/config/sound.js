@@ -13,7 +13,7 @@ export const sound = {
 
   // 계기판 1000~8200회전을 이 회전수로 들려 준다. 낮출수록 묵직하다
   idleRpm: 750,
-  topRpm: 5400,
+  topRpm: 5000,
   offGas: 0.6, // 액셀을 뗐을 때 엔진 크기
   windFull: 300, // km/h. 이때 바람이 엔진만큼 커진다
   limiterHz: 13, // 회전수 끝에서 툭툭 끊기는 빠르기
