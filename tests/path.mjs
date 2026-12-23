@@ -1,0 +1,10 @@
+import { RoadPath } from '../src/course/path.js';
+import { coast } from '../src/config/coast.js';
+import fs from 'node:fs';
+const p=new RoadPath(coast);
+console.log('길이',p.length.toFixed(0),'칸',p.count);
+let area=0; for(let i=0;i<p.count;i++){const a=p.points[i],b=p.points[(i+1)%p.count];area+=a.x*b.z-b.x*a.z;} console.log('넓이 부호(음수면 화면에서 반시계=바다 오른쪽)',(area/2).toFixed(0));
+let line='';for(let i=0;i<p.count;i+=15)line+=`${(i*p.ds).toFixed(0)}:${Math.abs(p.curv[i])<.0012?'직선':(1/p.curv[i]).toFixed(0)} `;console.log(line);
+let k=0,sl=0;for(let i=0;i<p.count;i++){const y=j=>p.points[p.wrap(j)].y;k=Math.max(k,-(y(i+5)-2*y(i)+y(i-5))/(25*p.ds**2));sl=Math.max(sl,Math.abs(y(i+1)-y(i))/p.ds);}console.log('볼록 최소 반경',(1/k).toFixed(0),'최대 경사',(sl*100).toFixed(1)+'%');
+console.log('최소 반경',(1/Math.max(...p.curv.map(Math.abs))).toFixed(0));
+if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(p.points.map((q,i)=>[q.x,q.z,p.lefts[i].x,p.lefts[i].z,p.curv[i]])));

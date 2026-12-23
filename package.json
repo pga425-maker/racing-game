@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test:physics": "node tests/physics.js"
+    "test:physics": "node tests/physics.js",
+    "test:course": "node tests/course.js"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

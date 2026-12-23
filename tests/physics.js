@@ -15,6 +15,7 @@ export async function setup(makeCourse = createFlatCourse) {
       car.step(STEP, { ...idle, ...input });
       world.step();
       car.readState();
+      course.afterStep?.(car, STEP);
       if (each && each(t) === false) return t;
     }
     return sec;

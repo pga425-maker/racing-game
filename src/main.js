@@ -57,6 +57,7 @@ async function boot() {
       car.step(dt, input.drive());
       world.step();
       car.readState();
+      course.afterStep?.(car, dt);
     },
     render(dt, alpha) {
       view.update(pause.open ? 1 : alpha);
