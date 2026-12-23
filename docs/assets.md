@@ -19,14 +19,21 @@ Kenney Car Kit(kenney.nl/assets/car-kit, CC0)은 페이지에 noai 표시가 있
 바다 물결 무늬와 보이는 하늘은 코드로 만들었다. simons_town_road는 빛과 반사에만 쓴다(1K).
 
 ## 2단계에 쓴 것
-| 재료 | 쓰는 곳 | 라이선스 |
-|---|---|---|
-| 코드로 만든 소리 (art/sounds.py → src/assets/sounds/) | 엔진, 배기 펑 | 우리 것 |
-| earshot의 tyres/screech로 계산한 소리 | 타이어 끼익 | 출처 표시 없이 써도 됨 |
-| three.quarks 0.18 | 타이어 연기 | MIT |
+소리는 실제 녹음을 art/sounds.py로 다듬어 만든다(2026-12-23, 코드로만 만든 첫 소리를 강민이 전부 바꾸자고 함).
+녹음은 lumina-sfx 스킬에 들어 있던 것이고 모두 CC0(출처 표시 없이 써도 됨)다. 원본은 art/recordings/에 있다.
 
-엔진 녹음(Engine Simulator)과 OpenGameArt 타이어 녹음은 쓰지 않고 코드로 만들기로 강민이 정했다(2026-12-23).
-바람, 바퀴 구르는 소리, 터보, 부스트는 게임 안에서 바로 만든다(src/audio/car-sound.js).
+| 파일 | 쓰는 곳 | 만든 사람 | 주소 |
+|---|---|---|---|
+| v8.wav | 엔진 | FFKoenigsegg20012017 | freesound.org/s/339137 |
+| tire-1, tire-2.wav | 타이어 | therisingorder | freesound.org/s/271337 |
+| turbo.wav | 터보 바람 빠지는 소리 | EwanPenman11 | freesound.org/s/659544 |
+| bang-1, bang-2.wav | 배기 "펑" | moosegravy | freesound.org/s/435405 |
+| roar.wav | 부스트 | ikbenraar, Sandermotions | freesound.org/s/322178, 275990 |
+| asphalt.wav | 바퀴 구르는 소리 | orlandorizo | freesound.org/s/591079 |
+
+- roar.wav는 lumina-sfx가 녹음 두 개를 섞어 만든 것이다. 게임에 넣어도 되지만 소리 모음으로 따로 나눠 주면 안 된다.
+- 바람 소리는 계산해서 만든다. 타이어 연기는 three.quarks 0.18(MIT).
+- freesound.org와 opengameart.org는 Claude가 받아 가는 것을 막아 두었다. 거기 소리가 필요하면 강민이 직접 받는다.
 
 받기가 막히면 간단한 상자 차로 먼저 만들고 강민에게 알린다.
 

@@ -85,9 +85,10 @@ export function createTuning({ car, course, renderer, chase }) {
   ]) cam.add(cameraConfig, k, min, max, step).name(name);
 
   const audio = gui.addFolder('소리 크기');
-  for (const [k, name] of [['master', '전체'], ['engine', '엔진'], ['wind', '바람'], ['tire', '타이어'], ['turbo', '터보'], ['pop', '배기 펑'], ['boost', '부스트'], ['road', '바퀴 구름']]) {
+  for (const [k, name] of [['master', '전체'], ['engine', '엔진'], ['wind', '바람'], ['tire', '타이어'], ['turbo', '터보'], ['pop', '배기 펑'], ['boost', '부스트'], ['road', '바퀴 구름'], ['room', '바깥 울림']]) {
     audio.add(sound, k, 0, 2, 0.05).name(name);
   }
+  audio.add(sound, 'topRpm', 3500, 7500, 100).name('엔진 높낮이(낮을수록 묵직)');
   const fx = gui.addFolder('연기와 자국');
   fx.add(effects, 'smoke', 0, 2, 0.05).name('연기 진하기');
   fx.add(effects, 'smokeRate', 0, 80, 1).name('연기 양');
