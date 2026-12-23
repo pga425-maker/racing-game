@@ -59,7 +59,7 @@ export class Hud {
     this.timer = setTimeout(() => this.el.toast.classList.remove('on'), ms);
   }
 
-  update(car) {
+  update(car, events) {
     const { el } = this;
     const g = car.gearbox;
     this.set('speed', el.speed, String(Math.round(car.vel.length() * 3.6)));
@@ -76,6 +76,6 @@ export class Hud {
     el.bar.style.transform = `scaleX(${car.boost.toFixed(3)})`;
     el.nitro.classList.toggle('on', car.boosting);
     el.nitro.classList.toggle('fill', car.drift.active);
-    for (const e of g.events.splice(0)) if (e === 'perfect') this.toast('딱 맞는 변속!');
+    for (const e of events) if (e === 'perfect') this.toast('딱 맞는 변속!');
   }
 }

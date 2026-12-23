@@ -13,6 +13,11 @@ import { createFlatCourse } from './course/flat.js';
 import { createCoastCourse } from './course/coast.js';
 import { createCoastView } from './course/coast-view.js';
 import { createEffects } from './world/effects.js';
+import { TireSmoke } from './world/smoke.js';
+import { SkidMarks } from './world/skid-marks.js';
+import { Slip } from './vehicle/slip.js';
+import { Backfire } from './vehicle/backfire.js';
+import { GameSound } from './audio/car-sound.js';
 import { Hud } from './ui/hud.js';
 import { PauseMenu } from './ui/pause.js';
 
@@ -51,6 +56,11 @@ async function boot() {
   car.place(course.start.pos, course.start.quat);
   const view = new CarView(scene, car, carModel);
   const chase = new ChaseCamera(camera, car, course.path);
+  const slip = new Slip(car, course.path);
+  const smoke = new TireSmoke(scene);
+  const marks = new SkidMarks(scene);
+  const backfire = new Backfire();
+  const sound = new GameSound();
   const hud = new Hud(document.getElementById('hud'), car.spec);
   const input = new Input();
   let drive = input.drive();
@@ -62,6 +72,8 @@ async function boot() {
       car.place(course.start.pos, course.start.quat);
       car.boost = 0.6;
       chase.snap();
+      smoke.cut();
+      marks.clear();
     },
   });
 
@@ -70,6 +82,8 @@ async function boot() {
       const p = course.nearest(car.pos);
       car.place(p.pos, p.quat);
       chase.snap();
+      smoke.cut();
+      marks.cut();
     },
     camera() {
       chase.next();
@@ -89,14 +103,21 @@ async function boot() {
       car.step(dt, drive);
       world.step();
       car.readState();
+      slip.step(drive);
+      marks.step(slip);
       course.afterStep?.(car, dt);
     },
     render(dt, alpha) {
       const t = pause.open ? 0 : dt;
+      const events = car.gearbox.events.splice(0);
+      const pops = t > 0 ? backfire.update(t, car, drive, events) : [];
+      for (const p of pops) view.flash(p);
       view.update(t, pause.open ? 1 : alpha, drive);
+      smoke.update(t, slip, car);
+      sound.update(t, pause.open, car, drive, slip, events, pops);
       chase.update(t, view.group, input.held('lookBack'));
       scenery?.update(t, view.group.position);
-      hud.update(car);
+      hud.update(car, events);
       renderer.info.reset();
       effects.render(t, chase.speedK, chase.boostK);
       tuning?.update();
@@ -104,7 +125,7 @@ async function boot() {
   });
 
   if (import.meta.env.DEV) {
-    window.__game = { THREE, car, view, chase, world, input, scene, renderer, camera, course, effects };
+    window.__game = { THREE, car, view, chase, world, input, scene, renderer, camera, course, effects, slip, smoke, marks, sound };
     const { createTuning } = await import('./ui/tuning.js');
     tuning = createTuning({ car, course, renderer, chase });
   }

@@ -3,9 +3,13 @@ import GUI from 'lil-gui';
 import Stats from 'stats-gl';
 import { driving } from '../config/driving.js';
 import { cameraConfig } from '../config/camera.js';
+import { sound } from '../config/sound.js';
+import { effects } from '../config/effects.js';
 
 const defaults = { ...driving };
 const camDefaults = { ...cameraConfig };
+const soundDefaults = { ...sound };
+const fxDefaults = { ...effects };
 
 export function createTuning({ car, course, renderer, chase }) {
   const stats = new Stats({ trackGPU: false, horizontal: true });
@@ -33,6 +37,8 @@ export function createTuning({ car, course, renderer, chase }) {
     reset() {
       Object.assign(driving, defaults);
       Object.assign(cameraConfig, camDefaults);
+      Object.assign(sound, soundDefaults);
+      Object.assign(effects, fxDefaults);
       gui.controllersRecursive().forEach((c) => c.updateDisplay());
       car.applyTuning();
     },
@@ -78,12 +84,22 @@ export function createTuning({ car, course, renderer, chase }) {
     ['fovBoost', 0, 15, 1, '부스트로 넓어짐'], ['shake', 0, 3, 0.1, '흔들림'], ['blur', 0, 2, 0.1, '번짐'], ['lines', 0, 2, 0.1, '바람 줄'],
   ]) cam.add(cameraConfig, k, min, max, step).name(name);
 
+  const audio = gui.addFolder('소리 크기');
+  for (const [k, name] of [['master', '전체'], ['engine', '엔진'], ['wind', '바람'], ['tire', '타이어'], ['turbo', '터보'], ['pop', '배기 펑'], ['boost', '부스트'], ['road', '바퀴 구름']]) {
+    audio.add(sound, k, 0, 2, 0.05).name(name);
+  }
+  const fx = gui.addFolder('연기와 자국');
+  fx.add(effects, 'smoke', 0, 2, 0.05).name('연기 진하기');
+  fx.add(effects, 'smokeRate', 0, 80, 1).name('연기 양');
+  fx.add(effects, 'smokeLife', 0.3, 4, 0.1).name('연기 남는 시간(초)');
+  fx.add(effects, 'marks', 0, 1, 0.02).name('자국 진하기');
+
   const susp = gui.addFolder('서스펜션');
   add(susp, 'suspStiffness', 20, 150, 1, '세기');
   add(susp, 'suspDamping', 0.05, 1, 0.01, '흔들림 잡기');
   add(susp, 'suspLength', 0.15, 0.5, 0.01, '길이');
   add(susp, 'comHeight', 0.1, 0.8, 0.01, '무게중심 높이');
-  for (const f of [grip, boost, cam, susp]) f.close();
+  for (const f of [grip, boost, cam, audio, fx, susp]) f.close();
   gui.close(); // 제목을 누르면 펼쳐진다
 
   gui.add(actions, 'reset').name('처음 값으로');
@@ -96,6 +112,7 @@ export function createTuning({ car, course, renderer, chase }) {
   async function copyChanged() {
     const changed = Object.fromEntries(Object.entries(driving).filter(([k, v]) => k !== 'test500' && v !== defaults[k]));
     for (const [k, v] of Object.entries(cameraConfig)) if (v !== camDefaults[k]) changed[k] = v;
+    for (const [now, first] of [[sound, soundDefaults], [effects, fxDefaults]]) for (const [k, v] of Object.entries(now)) if (v !== first[k]) changed[k] = v;
     const text = JSON.stringify(changed, null, 2);
     let ok = true;
     try {

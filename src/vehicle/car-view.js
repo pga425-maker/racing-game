@@ -43,6 +43,7 @@ export class CarView {
     inner.add(part('shell'));
     this.shell.add(inner);
 
+    this.heat = 0; // 변속 불꽃 남은 세기
     this.flames = ['exhaust_L', 'exhaust_R'].map((name) => {
       const flame = new THREE.Mesh(flameGeometry(), flameMaterial());
       flame.position.copy(part(name).position);
@@ -96,11 +97,19 @@ export class CarView {
 
     const braking = (input.brake && !car.reversing) || (input.handbrake && !car.drift.active);
     this.tail.emissiveIntensity += ((braking ? 1.5 : 0.3) - this.tail.emissiveIntensity) * Math.min(1, dt * 25);
+    this.heat = Math.max(0, this.heat - dt * 7);
     for (const f of this.flames) {
-      f.visible = car.boosting;
+      f.visible = car.boosting || this.heat > 0;
       const k = 0.85 + Math.random() * 0.4;
-      f.scale.set(1, 1, k * (0.7 + Math.min(1, car.speed / 60) * 0.6));
+      const w = car.boosting ? 1 : 0.9 + this.heat * 0.5;
+      f.scale.set(w, w, k * (car.boosting ? 0.7 + Math.min(1, car.speed / 60) * 0.6 : 0.25 + this.heat * 0.45));
+      f.material.uniforms.hot.value = car.boosting ? 0 : 1;
     }
+  }
+
+  // 배기구 "펑": 짧은 주황 불꽃
+  flash(power) {
+    this.heat = Math.max(this.heat, power);
   }
 }
 
@@ -114,9 +123,11 @@ function flameMaterial() {
     depthWrite: false,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
+    uniforms: { hot: { value: 0 } },
     vertexShader: 'varying float t; void main(){ t = -position.z / 0.8; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying float t; void main(){
+    fragmentShader: `varying float t; uniform float hot; void main(){
       vec3 c = mix(vec3(1.6, 2.4, 3.2), vec3(0.12, 0.5, 2.6), smoothstep(0.0, 0.45, t));
+      c = mix(c, mix(vec3(3.2, 2.0, 0.8), vec3(2.4, 0.5, 0.06), smoothstep(0.0, 0.5, t)), hot);
       gl_FragColor = vec4(c * pow(1.0 - t, 1.6) * 0.9, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
