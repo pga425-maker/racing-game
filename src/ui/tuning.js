@@ -21,6 +21,7 @@ export function createTuning({ car, course, renderer }) {
   const actions = {
     go500() {
       driving.test500 = true;
+      course.setHint?.(course.start.index);
       const p = course.start;
       car.place(p.pos, p.quat, 500 / 3.6);
     },

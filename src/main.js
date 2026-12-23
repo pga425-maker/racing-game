@@ -6,15 +6,21 @@ import { cars } from './config/cars.js';
 import { Car } from './vehicle/car.js';
 import { CarView } from './vehicle/car-view.js';
 import { createFlatCourse } from './course/flat.js';
+import { createCoastCourse } from './course/coast.js';
+import { createCoastView } from './course/coast-view.js';
 import { PauseMenu } from './ui/pause.js';
 
 const loading = document.getElementById('loading');
 
 async function boot() {
-  const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game'), antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game'), antialias: true, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x87b7dd);
-  const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 5000);
+  const camera = new THREE.PerspectiveCamera(55, 1, 0.2, 6000);
+  camera.layers.enable(1);
   const resize = () => {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(innerWidth, innerHeight, false);
@@ -25,7 +31,9 @@ async function boot() {
   resize();
 
   const world = await createWorld();
-  const course = createFlatCourse(world, scene);
+  const flat = new URLSearchParams(location.search).get('course') === 'flat';
+  const course = flat ? createFlatCourse(world, scene) : createCoastCourse(world);
+  const world3d = flat ? null : await createCoastView(scene, course.path);
   const car = new Car(world, cars.test);
   car.place(course.start.pos, course.start.quat);
   const view = new CarView(scene, car);
@@ -34,6 +42,7 @@ async function boot() {
   let tuning = null;
 
   const restart = () => {
+    course.setHint?.(course.start.index);
     car.place(course.start.pos, course.start.quat);
     car.boost = 0.6;
   };
@@ -64,6 +73,7 @@ async function boot() {
       back.set(0, 2.2, -7).applyQuaternion(view.group.quaternion);
       camera.position.copy(view.group.position).add(back);
       camera.lookAt(view.group.position);
+      world3d?.update(pause.open ? 0 : dt, view.group.position);
       renderer.render(scene, camera);
       tuning?.update();
     },
