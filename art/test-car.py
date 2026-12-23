@@ -1,7 +1,8 @@
-# 시험차 모양 만들기 (Blender 5.3). 가상의 스포츠카라 실제 차와 상관없다.
+# 시험차 모양 만들기, 두 번째 디자인 (Blender 5.3). 가상의 스포츠카라 실제 차와 상관없다.
 # Blender에서: 빈 파일을 art/test-car.blend로 저장한 뒤 이 파일을 실행
 # 좌표: x = 왼쪽, f = 앞, z = 위(땅이 0). Blender 안에서는 y = -f
 import bpy, bmesh, math, os
+import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
@@ -18,7 +19,7 @@ for m in [m for m in bpy.data.meshes if m.users == 0]:
     bpy.data.meshes.remove(m)
 
 # ---------- 재질 ----------
-def material(name, color, metal=0.0, rough=0.5, coat=0.0, emit=None, power=0.0):
+def material(name, color, metal=0.0, rough=0.5, coat=0.0, emit=None, power=0.0, alpha=1.0):
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     m.use_nodes = True
     b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
@@ -29,22 +30,28 @@ def material(name, color, metal=0.0, rough=0.5, coat=0.0, emit=None, power=0.0):
     b.inputs["Coat Roughness"].default_value = 0.04
     b.inputs["Emission Color"].default_value = (*(emit or (0, 0, 0)), 1)
     b.inputs["Emission Strength"].default_value = power
-    m.diffuse_color = (*color, 1)
+    b.inputs["Alpha"].default_value = alpha
+    m.surface_render_method = "BLENDED" if alpha < 1 else "DITHERED"
+    m.diffuse_color = (*color, alpha)
     return m
 
 M = {
-    "paint": material("paint", (0.55, 0.012, 0.008), 0.25, 0.32, 1.0),
-    "glass": material("glass", (0.006, 0.008, 0.01), 0.0, 0.05, 1.0),
-    "black": material("black", (0.012, 0.012, 0.013), 0.0, 0.55),
-    "gloss": material("gloss", (0.008, 0.008, 0.009), 0.0, 0.16, 0.6),
+    "paint": material("paint", (0.50, 0.006, 0.006), 0.35, 0.34, 1.0),
+    "glass": material("glass", (0.010, 0.013, 0.016), 0.0, 0.04, 1.0, alpha=.80),
+    "lens": material("lens", (0.35, 0.38, 0.42), 0.0, 0.03, 1.0, alpha=.16),
+    "black": material("black", (0.010, 0.010, 0.011), 0.0, 0.6),
+    "gloss": material("gloss", (0.012, 0.012, 0.014), 0.2, 0.2, 0.8),
     "seam": material("seam", (0.004, 0.004, 0.004), 0.0, 0.9),
-    "head": material("head", (0.9, 0.95, 1.0), 0.0, 0.2, 0.0, (0.85, 0.93, 1.0), 3.0),
+    "head": material("head", (0.9, 0.95, 1.0), 0.0, 0.2, 0.0, (0.85, 0.93, 1.0), 4.0),
     "tail": material("tail", (0.25, 0.004, 0.004), 0.0, 0.25, 0.0, (1.0, 0.02, 0.01), 1.5),
-    "metal": material("metal", (0.55, 0.56, 0.58), 1.0, 0.25),
-    "alloy": material("alloy", (0.1, 0.105, 0.115), 0.9, 0.3),
-    "disc": material("disc", (0.35, 0.36, 0.38), 0.9, 0.42),
-    "tire": material("tire", (0.012, 0.012, 0.013), 0.0, 0.88),
-    "caliper": material("caliper", (0.75, 0.42, 0.02), 0.1, 0.4),
+    "metal": material("metal", (0.60, 0.61, 0.63), 1.0, 0.2),
+    "alloy": material("alloy", (0.055, 0.058, 0.064), 0.9, 0.3, 0.4),
+    "cutface": material("cutface", (0.62, 0.63, 0.65), 1.0, 0.26),
+    "disc": material("disc", (0.34, 0.34, 0.35), 0.95, 0.38),
+    "tire": material("tire", (0.014, 0.014, 0.015), 0.0, 0.86),
+    "caliper": material("caliper", (0.80, 0.50, 0.02), 0.1, 0.35),
+    "seat": material("seat", (0.030, 0.030, 0.033), 0.0, 0.8),
+    "belt": material("belt", (0.45, 0.01, 0.01), 0.0, 0.7),
 }
 
 def new_object(name, verts, faces, mats=("paint",), face_mats=None, smooth=True):
@@ -86,44 +93,95 @@ def fix_normals(o):
     bm.to_mesh(o.data)
     bm.free()
 
-# ---------- 차체 ----------
-# f, 앞뒤 휨, 바닥z, 문턱(x,z), 허리(x,z), 어깨(x,z), 펜더 꼭대기(x,z), 안쪽 골(x,z), 가운데z
+# ---------- 매끈한 겉면: 앞에서 뒤로 단면을 이어 만든다 ----------
+def spline(ys, us, at):
+    """점들을 지나는 매끈한 곡선(3차 스플라인). ys: [점, 값 여러 개]"""
+    ys = np.asarray(ys, float); n = len(us); h = np.diff(us)
+    A = np.eye(n); r = np.zeros_like(ys)
+    for i in range(1, n - 1):
+        A[i, i - 1], A[i, i], A[i, i + 1] = h[i - 1], 2 * (h[i - 1] + h[i]), h[i]
+        r[i] = 6 * ((ys[i + 1] - ys[i]) / h[i] - (ys[i] - ys[i - 1]) / h[i - 1])
+    m = np.linalg.solve(A, r); out = []
+    for u in at:
+        i = min(n - 2, max(0, int(np.searchsorted(us, u, "right")) - 1)); a, b = us[i + 1] - u, u - us[i]
+        out.append((m[i] * a ** 3 + m[i + 1] * b ** 3) / (6 * h[i]) + (ys[i] / h[i] - m[i] * h[i] / 6) * a + (ys[i + 1] / h[i] - m[i + 1] * h[i] / 6) * b)
+    return np.array(out)
+
+def section(pts, sharp, steps):
+    """단면 점들을 잇는 곡선. sharp에 든 점에서는 각이 선다"""
+    n = len(pts); out = [pts[0]]
+    def tan(i, side):
+        if i in (0, n - 1) or i in sharp:
+            j = i + side
+            return (pts[j] - pts[i]) * side if 0 <= j < n else (pts[i] - pts[i - side]) * side
+        a, b = pts[i] - pts[i - 1], pts[i + 1] - pts[i]; la, lb = np.linalg.norm(a) + 1e-9, np.linalg.norm(b) + 1e-9
+        return (a / la * lb + b / lb * la) / (la + lb) * (lb if side > 0 else la)
+    for i in range(n - 1):
+        p, q, a, b = pts[i], pts[i + 1], tan(i, 1), tan(i + 1, -1)
+        for t in steps[i]:
+            out.append(p * (2 * t ** 3 - 3 * t ** 2 + 1) + a * (t ** 3 - 2 * t ** 2 + t) + q * (3 * t ** 2 - 2 * t ** 3) + b * (t ** 3 - t ** 2))
+    return np.array(out)
+
+# f, 앞뒤 휨, 바닥z, 문턱(x,z), 허리(x,z), 날 선 옆선(x,z), 펜더(x,z), 펜더 꼭대기(x,z), 안쪽(x,z), 가운데z
 BODY = [
-    (2.200, -0.36, .235, .50, .255, .56, .33, .58, .43, .54, .500, .38, .530, .545),
-    (2.090, -0.32, .170, .74, .190, .80, .32, .82, .45, .77, .575, .54, .595, .612),
-    (1.820, -0.12, .130, .87, .165, .905, .32, .92, .52, .86, .725, .60, .668, .690),
-    (1.320, 0.00, .120, .905, .170, .935, .36, .958, .60, .880, .868, .63, .735, .748),
-    (0.900, 0.00, .120, .885, .170, .895, .35, .925, .62, .860, .812, .65, .757, .785),
-    (0.450, 0.00, .120, .870, .170, .840, .34, .890, .63, .845, .758, .69, .758, .795),
-    (0.000, 0.00, .120, .870, .170, .822, .36, .888, .64, .845, .745, .70, .760, .790),
-    (-0.450, 0.00, .120, .885, .170, .840, .40, .910, .67, .865, .775, .70, .785, .800),
-    (-0.880, 0.00, .120, .910, .170, .895, .42, .948, .69, .890, .825, .68, .825, .830),
-    (-1.280, 0.00, .130, .920, .185, .935, .42, .965, .68, .890, .868, .66, .855, .865),
-    (-1.700, 0.00, .180, .885, .235, .920, .43, .945, .67, .860, .872, .64, .872, .885),
-    (-2.020, 0.07, .260, .810, .310, .865, .45, .890, .65, .815, .866, .60, .898, .915),
-    (-2.165, 0.15, .330, .740, .370, .795, .47, .820, .63, .765, .866, .58, .918, .940),
-    (-2.200, 0.16, .370, .690, .405, .740, .48, .765, .62, .725, .840, .56, .890, .910),
+    (2.170, -.42, .200, .60, .215, .68, .30, .72, .400, .68, .455, .58, .485, .36, .500, .510),
+    (2.080, -.40, .150, .76, .170, .80, .30, .83, .440, .79, .520, .68, .555, .42, .560, .572),
+    (1.850, -.20, .125, .87, .155, .885, .32, .915, .500, .885, .625, .78, .685, .48, .625, .630),
+    (1.600, -.06, .120, .915, .160, .93, .35, .955, .540, .925, .700, .82, .770, .52, .672, .672),
+    (1.320, .00, .120, .935, .165, .95, .37, .972, .560, .935, .752, .815, .812, .54, .705, .708),
+    (1.000, .00, .120, .915, .160, .915, .37, .950, .580, .92, .738, .80, .803, .60, .745, .752),
+    (.650, .00, .120, .905, .160, .865, .38, .925, .600, .905, .715, .80, .785, .70, .785, .800),
+    (.150, .00, .120, .905, .160, .835, .39, .915, .625, .90, .725, .815, .795, .72, .800, .810),
+    (-.350, .00, .120, .915, .160, .835, .41, .930, .655, .915, .765, .83, .832, .70, .830, .830),
+    (-.800, .00, .120, .930, .165, .900, .43, .962, .685, .945, .820, .845, .885, .68, .865, .850),
+    (-1.280, .00, .130, .950, .180, .955, .43, .985, .700, .955, .855, .84, .915, .64, .895, .885),
+    (-1.700, .02, .170, .920, .220, .935, .44, .970, .710, .94, .862, .82, .918, .60, .910, .905),
+    (-2.000, .08, .250, .860, .300, .885, .47, .930, .720, .905, .868, .80, .920, .56, .925, .928),
+    (-2.140, .12, .320, .800, .360, .830, .50, .880, .720, .86, .870, .77, .922, .54, .938, .945),
 ]
+CABIN_X = [(1.2, .63), (1.0, .64), (.74, .69), (.2, .765), (-.55, .755), (-.9, .73), (-1.2, .68)]  # 유리 아래쪽 폭
 
-def body_cage():
-    verts, faces = [], []
-    n = 10
-    for f, bend, zf, xr, zr, xw, zw, xm, zm, xc, zc, xv, zv, zd in BODY:
-        prof = [(0, zf), (xr * .55, zf), (xr, zr), ((xr + xw) / 2 + .004, zr + (zw - zr) * .35), (xw, zw), (xm, zm), (xc, zc), (xv, zv), (xv * .5, zv + (zd - zv) * .72), (0, zd)]
-        for x, z in prof:
-            verts.append(P(x, f + bend * (x / .9) ** 2.2, z))
-    for i in range(len(BODY) - 1):
+def smooth_body():
+    B = np.array(BODY); us = -B[:, 0]
+    grid = np.unique(np.concatenate([np.linspace(us[0], us[-1], 78), us[0] + np.array([.012, .03, .06]), us[-1] - np.array([.012, .03, .06])]))
+    S = spline(B, us, grid); e = [.07, .28, .52, .76, .93, 1]; m = [.33, .67, 1]
+    steps = [[.5, 1], m, e, e, e, m, [.25, .5, .75, 1], [.25, .5, .75, 1]]
+    rows = []
+    for s in S:
+        f, bend, zf, xs, zs, xw, zw, xm, zm, xc, zc, xp, zp, xv, zv, zd = s
+        pts = np.array([(0, zf), (xs * .92, zf), (xs, zs), (xw, zw), (xm, zm), (xc, zc), (xp, zp), (xv, zv), (0, zd)])
+        sec = section(pts, {2, 4}, steps)
+        for q in sec:  # 바퀴 둘레가 살짝 튀어나오게
+            if q[0] > .8:
+                for w in (FRONT, REAR):
+                    d = math.hypot(f - w, q[1] - WHEEL_R - .008)
+                    q[0] += .016 * math.exp(-((d - .40) / .045) ** 2) * min(1, max(0, (q[0] - .8) / .08))
+        rows.append((f, bend, sec))
+    def cap(row, sign, dome):
+        f, bend, sec = row; mid = (sec[:, 1].min() + sec[:, 1].max()) / 2; out = []
+        for k in (.02, .06, .13, .25, .42, .62, .82, .97):
+            out.append((f + sign * dome * math.sqrt(1 - (1 - k) ** 2), bend, np.stack([sec[:, 0] * (1 - k), mid + (sec[:, 1] - mid) * (1 - k)], 1)))
+        return out
+    rows = cap(rows[0], 1, .05)[::-1] + rows + cap(rows[-1], -1, .035)
+    n = len(rows[0][2]); verts, faces, fm = [], [], []
+    for f, bend, sec in rows:
+        verts += [P(0 if i in (0, n - 1) else x, f + bend * (abs(x) / .9) ** 2.2, z) for i, (x, z) in enumerate(sec)]
+    for i in range(len(rows) - 1):
         for j in range(n - 1):
-            a = i * n + j
-            faces.append((a, a + 1, a + n + 1, a + n))
-    for i, s in ((0, 1), (len(BODY) - 1, -1)):
-        o = i * n
-        for q in ((0, 1, 8, 9), (1, 2, 7, 8), (2, 3, 6, 7), (3, 4, 5, 6)):
-            faces.append(tuple(o + k for k in (q if s < 0 else q[::-1])))
-    return verts, faces
+            a = i * n + j; faces.append((a, a + 1, a + n + 1, a + n))
+            c = sum((verts[k] for k in faces[-1]), Vector()) / 4; f = -c.y
+            inside = c.z > .6 and -1.2 < f < 1.14 - .36 * (abs(c.x) / .62) ** 2 and abs(c.x) < np.interp(-f, [-q[0] for q in CABIN_X], [q[1] for q in CABIN_X]) - .012
+            fm.append(1 if inside else 0)
+    faces += [tuple(range(n))[::-1], tuple((len(rows) - 1) * n + k for k in range(n))]; fm += [0, 0]
+    return verts, faces, fm
 
-body = new_object("body", *body_cage(), mats=("paint", "black"))
-mirror_subsurf(body, 2)
+def mirror(o):
+    m = o.modifiers.new("mirror", "MIRROR"); m.use_clip = True; m.merge_threshold = 0.0005
+    apply_all(o)
+
+body = new_object("body", *smooth_body()[:2], mats=("paint", "black"), face_mats=smooth_body()[2])
+mirror(body)
+bm = bmesh.new(); bm.from_mesh(body.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0003); bm.to_mesh(body.data); bm.free()
 fix_normals(body)
 skin = body.copy()  # 자르기 전 매끈한 겉면. 결을 옮기고 부품을 붙일 때 쓴다
 skin.data = body.data.copy()
@@ -173,78 +231,6 @@ def prism(poly, axis, a0, a1):
     o = new_object("cutter", v, faces, mats=("black",))
     fix_normals(o)
     return o
-
-for s in (1, -1):
-    for f, r in ((FRONT, .388), (REAR, .388)):
-        cut(body, cylinder_x(s * .52, s * 1.2, f, WHEEL_R + .008, r))
-flip = lambda poly, s: [(x * s, z) for x, z in poly]
-# 앞 흡입구: 가운데와 양옆
-cut(body, prism([(-.36, .215), (.36, .215), (.42, .30), (.36, .352), (-.36, .352), (-.42, .30)], "f", 2.03, 2.5))
-for s in (1, -1):
-    cut(body, prism(flip([(.52, .225), (.70, .24), (.735, .39), (.66, .405), (.50, .315)], s), "f", 1.80, 2.5))
-    # 뒷바퀴 앞 옆구리 흡입구
-    cut(body, prism([(-.585, .625), (-.80, .70), (-.845, .62), (-.835, .45), (-.77, .37), (-.70, .40)], "x", s * .80, s * 1.2))
-    # 앞바퀴 뒤 공기 구멍
-    cut(body, prism([(.86, .34), (.86, .62), (.70, .665), (.80, .56), (.81, .40)], "x", s * .84, s * 1.2))
-# 뒤 아래 디퓨저 자리
-cut(body, prism([(-.70, .2), (.70, .2), (.62, .515), (-.62, .515)], "f", -2.6, -2.05))
-
-t = body.modifiers.new("nrm", "DATA_TRANSFER")
-t.object = skin
-t.use_loop_data = True
-t.data_types_loops = {"CUSTOM_NORMAL"}
-t.loop_mapping = "POLYINTERP_NEAREST"
-t.max_distance = 0.004  # 겉면만. 안쪽으로 파인 벽은 그대로
-t.use_max_distance = True
-apply_all(body)
-
-# ---------- 지붕과 유리 ----------
-# 가운데(f, z) / 모서리(x, f, z) / 창 아래(x, f, z)
-CABIN = [
-    ((1.02, .735), (.680, .70, .735), (.725, .70, .730)),
-    ((.62, .945), (.640, .42, .915), (.765, .40, .765)),
-    ((.20, 1.120), (.578, .07, 1.075), (.775, .06, .778)),
-    ((.02, 1.158), (.560, -.09, 1.112), (.775, -.10, .784)),
-    ((-.34, 1.172), (.548, -.38, 1.124), (.768, -.40, .800)),
-    ((-.70, 1.145), (.530, -.70, 1.095), (.745, -.72, .822)),
-    ((-1.18, 1.025), (.515, -1.10, .985), (.665, -1.12, .850)),
-    ((-1.72, .872), (.490, -1.62, .860), (.560, -1.62, .855)),
-]
-def cabin_cage():
-    v, faces, fm = [], [], []
-    n = 8
-    for (fc, zc), (xe, fe, ze), (xb, fb, zb) in CABIN:
-        for k in (0, .5, .915, 1):
-            v.append(P(xe * k, fc + (fe - fc) * k ** 2, zc + (ze - zc) * k ** 2.4))
-        for k in (.09, .94, 1):
-            v.append(P(xe + (xb - xe) * k + .016 * math.sin(k * math.pi), fe + (fb - fe) * k, ze + (zb - ze) * k))
-        v.append(P(xb + .006, fb, zb - .11))
-    for i in range(len(CABIN) - 1):
-        for j in range(n - 1):
-            a = i * n + j
-            faces.append((a, a + n, a + n + 1, a + 1))
-            if j <= 1:
-                g = i <= 1 or i >= 5
-            else:
-                g = j == 4 and i <= 4
-            fm.append(1 if g else 0)
-    return v, faces, fm
-
-v, fs, fm = cabin_cage()
-cabin = new_object("cabin", v, fs, ("paint", "glass", "seam"), fm)
-mirror_subsurf(cabin, 2)
-fix_normals(cabin)
-if sum(p.normal.z * p.area for p in cabin.data.polygons) < 0:
-    cabin.data.flip_normals()
-bm = bmesh.new()
-bm.from_mesh(cabin.data)
-r = bmesh.ops.inset_region(bm, faces=[f for f in bm.faces if f.material_index == 1], thickness=.011, depth=-.006, use_even_offset=True, use_boundary=False)
-for f in r["faces"]:
-    f.material_index = 2
-bm.to_mesh(cabin.data)
-bm.free()
-cabin.data.shade_smooth()
-cabin_tree = bvh_of(cabin)
 
 # ---------- 겉면에 붙이는 얇은 부품 ----------
 DIR = {"left": Vector((-1, 0, 0)), "front": Vector((0, 1, 0)), "top": Vector((0, 0, -1)), "back": Vector((0, -1, 0))}
@@ -330,5 +316,102 @@ def patch(name, top, bottom, view, mat, tree=None, lift=.002, rows=4, both=True)
     if nrm.dot(DIR[view]) > 0:
         faces = [q[::-1] for q in faces]
     return finish(name, vs, faces, mat, both)
+
+
+def pocket(target, top, bottom, view, depth, mat="black", tree=None, both=True, out=.03):
+    """겉면을 따라 일정한 깊이로 파낸다. 위쪽 선과 아래쪽 선은 patch와 같다"""
+    a = patch("t", top, bottom, view, mat, tree, lift=out, rows=6, both=False)
+    b = patch("t", top, bottom, view, mat, tree, lift=-depth, rows=6, both=False)
+    n = len(a.data.vertices); k = 29; rows = 7
+    va = [v.co.copy() for v in a.data.vertices]; vb = [v.co.copy() for v in b.data.vertices]
+    fs = [tuple(p.vertices) for p in a.data.polygons] + [tuple(i + n for i in p.vertices[::-1]) for p in b.data.polygons]
+    ring = list(range(k)) + [r * k + k - 1 for r in range(1, rows)] + [(rows - 1) * k + i for i in range(k - 2, -1, -1)] + [r * k for r in range(rows - 2, 0, -1)]
+    fs += [(p, q, q + n, p + n) for p, q in zip(ring, ring[1:] + ring[:1])]
+    for o in (a, b): bpy.data.objects.remove(o, do_unlink=True)
+    for s in ((1, -1) if both else (1,)):
+        o = new_object("cutter", [Vector((v.x * s, v.y, v.z)) for v in va + vb], fs, (mat,)); fix_normals(o); cut(target, o)
+
+# ---------- 파내기 ----------
+flip = lambda poly, s: [(x * s, z) for x, z in poly]
+HEADLIGHT = (rounded([(.47, .548), (.64, .604), (.835, .690)]), rounded([(.50, .516), (.67, .540), (.862, .618)]))
+INTAKE = (rounded([(-.40, .640), (-.62, .690), (-.835, .735)], 2), rounded([(-.52, .360), (-.70, .345), (-.80, .43)], 2))
+for s in (1, -1):
+    for f in (FRONT, REAR):
+        cut(body, cylinder_x(s * .645, s * 1.2, f, WHEEL_R + .008, .386))
+    cut(body, prism(flip([(.44, .205), (.80, .215), (.795, .30), (.74, .405), (.56, .355), (.46, .30)], s), "f", 1.72, 2.5))
+cut(body, prism([(-.36, .195), (.36, .195), (.40, .345), (.33, .385), (-.33, .385), (-.40, .345)], "f", 1.98, 2.5))
+pocket(body, *HEADLIGHT, "front", .045)
+pocket(body, *INTAKE, "left", .085)
+pocket(body, [(.905, .660), (.80, .640)], [(.905, .33), (.86, .30)], "left", .05)  # 앞바퀴 뒤 공기 구멍
+for i in range(3):  # 앞 펜더 위 공기 구멍
+    pocket(body, [(.70, 1.42 - i * .075), (.83, 1.40 - i * .075)], [(.70, 1.375 - i * .075), (.83, 1.355 - i * .075)], "top", .03)
+pocket(body, rounded([(.13, 1.56), (.25, 1.60), (.42, 1.52)], 2), rounded([(.13, 1.36), (.25, 1.38), (.40, 1.34)], 2), "top", .05)  # 보닛 공기 구멍
+pocket(body, [(-.76, .815), (0, .835), (.76, .815)], [(-.74, .675), (0, .665), (.74, .675)], "back", .035, both=False)  # 뒤 불빛 자리
+pocket(body, [(-.24, .60), (0, .605), (.24, .60)], [(-.21, .475), (0, .47), (.21, .475)], "back", .06, both=False)  # 배기구 자리
+pocket(body, [(.56, .585), (.73, .60)], [(.58, .475), (.69, .485)], "back", .04)
+cut(body, prism([(-.70, .2), (.70, .2), (.60, .445), (-.60, .445)], "f", -2.6, -1.98))
+
+t = body.modifiers.new("nrm", "DATA_TRANSFER")
+t.object = skin
+t.use_loop_data = True
+t.data_types_loops = {"CUSTOM_NORMAL"}
+t.loop_mapping = "POLYINTERP_NEAREST"
+t.max_distance = 0.0015  # 겉면만. 안쪽으로 파인 벽은 그대로
+t.use_max_distance = True
+apply_all(body)
+
+# ---------- 지붕과 유리 ----------
+# 가운데(f, z) / 모서리(x, f, z) / 창 아래(x, f, z)
+CABIN = [
+    ((1.160, .722), (.620, .80, .765), (.700, .74, .765)),
+    ((.800, .890), (.625, .56, .885), (.755, .52, .778)),
+    ((.400, 1.060), (.590, .22, 1.020), (.770, .20, .785)),
+    ((.120, 1.135), (.560, .02, 1.078), (.775, .00, .790)),
+    ((-.180, 1.160), (.545, -.22, 1.102), (.775, -.22, .800)),
+    ((-.500, 1.150), (.540, -.50, 1.092), (.760, -.55, .825)),
+    ((-.800, 1.085), (.545, -.85, 1.055), (.735, -.90, .855)),
+    ((-1.150, .990), (.560, -1.20, .992), (.690, -1.22, .885)),
+    ((-1.550, .895), (.575, -1.62, .922), (.640, -1.64, .900)),
+]
+HEADER, SIDE0, SIDE1, REAR0, REAR1 = 2.75, .35, 5.35, 5.75, 7.45  # 앞유리 끝, 옆유리 시작과 끝, 엔진 덮개 시작과 끝
+def smooth_cabin():
+    C = np.array([[v for q in r for v in q] for r in CABIN])
+    us = np.unique(np.round(np.concatenate([np.linspace(0, len(C) - 1, 45), [HEADER, SIDE0, SIDE1, REAR0, REAR1, .06, .2]]), 3))
+    S = spline(C, np.arange(len(C)), us)
+    top = [0, .17, .34, .5, .64, .76, .86, .935, .98, 1]; side = [.05, .1, .3, .5, .7, .86, .95, 1]
+    v, faces, fm = [], [], []
+    for fc, zc, xe, fe, ze, xb, fb, zb in S:
+        for k in top:
+            v.append(P(xe * k, fc + (fe - fc) * k ** 2, zc + (ze - zc) * k ** 2.5))
+        for k in side:
+            v.append(P(xe + (xb - xe) * k + .020 * math.sin(k * math.pi), fe + (fb - fe) * k, ze + (zb - ze) * k))
+        v.append(P(xb + .004, fb, zb - .10))
+    n = len(top) + len(side) + 1
+    for i in range(len(S) - 1):
+        u = (us[i] + us[i + 1]) / 2
+        for j in range(n - 1):
+            a = i * n + j; faces.append((a, a + n, a + n + 1, a + 1))
+            if j < 7: g = 1 if u < HEADER else 3 if REAR0 < u < REAR1 and j < 6 else 0
+            elif j < 11: g = 2 if u < SIDE1 + .12 else 0
+            elif j < 16: g = 1 if SIDE0 < u < SIDE1 else 2 if u < SIDE1 + .12 else 0
+            else: g = 2 if u < SIDE1 + .12 else 0
+            fm.append(g)
+    return v, faces, fm
+
+cabin = new_object("cabin", *smooth_cabin()[:2], ("paint", "glass", "gloss", "black", "seam"), smooth_cabin()[2])
+mirror(cabin)
+fix_normals(cabin)
+if sum(p.normal.z * p.area for p in cabin.data.polygons) < 0:
+    cabin.data.flip_normals()
+cabin_tree = bvh_of(cabin)
+bm = bmesh.new()
+bm.from_mesh(cabin.data)
+for idx, depth in ((1, -.005), (3, -.03)):
+    r = bmesh.ops.inset_region(bm, faces=[f for f in bm.faces if f.material_index == idx], thickness=.009, depth=depth, use_even_offset=True, use_boundary=False)
+    for f in r["faces"]:
+        f.material_index = 4 if idx == 1 else 3
+bm.to_mesh(cabin.data)
+bm.free()
+cabin.data.shade_smooth()
 
 exec(compile(open(os.path.join(HERE, "test-car-parts.py"), encoding="utf8").read(), "parts", "exec"))
