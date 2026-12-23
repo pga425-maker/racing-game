@@ -50,7 +50,7 @@ export function createSun() {
   c.near = 10;
   c.far = 420;
   light.shadow.bias = -0.0004;
-  light.shadow.normalBias = 0.05;
+  light.shadow.normalBias = 0.12;
   // 그림자가 차를 따라다니되, 칸에 맞춰 움직여서 떨리지 않게 한다
   const view = new THREE.Matrix4().lookAt(SUN, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
   const inv = view.clone().invert();
