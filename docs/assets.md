@@ -10,7 +10,7 @@
 | @dimforge/rapier3d-compat 0.21 | 물리 | Apache-2.0 |
 | vite, lil-gui, stats-gl | 빌드, 조절 막대, fps | MIT |
 | Rapier 차량 예제 threejs.org/examples/physics_rapier_vehicle_controller.html | 차 물리 뼈대 | MIT |
-| 코드로 만든 가상의 차 (src/vehicle/car-view.js) | 시험차 | 우리 것 |
+| Blender로 만든 가상의 차 (art/test-car.py → src/assets/cars/test-car.glb) | 시험차 | 우리 것 |
 | Poly Haven simons_town_road (1K~2K) | 해안 하늘과 빛 | CC0 |
 | Poly Haven clean_asphalt, seaside_rock | 도로, 절벽 | CC0 |
 | three.js Ocean 예제 | 바다 | MIT |

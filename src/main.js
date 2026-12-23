@@ -7,7 +7,7 @@ import { Input } from './core/input.js';
 import { cars } from './config/cars.js';
 import { cameraConfig } from './config/camera.js';
 import { Car } from './vehicle/car.js';
-import { CarView } from './vehicle/car-view.js';
+import { CarView, loadCarModel } from './vehicle/car-view.js';
 import { ChaseCamera } from './camera/chase.js';
 import { createFlatCourse } from './course/flat.js';
 import { createCoastCourse } from './course/coast.js';
@@ -45,11 +45,11 @@ async function boot() {
   const world = await createWorld();
   const flat = new URLSearchParams(location.search).get('course') === 'flat'; // 시험용 평평한 땅
   const course = flat ? createFlatCourse(world, scene) : createCoastCourse(world);
-  const scenery = flat ? null : await createCoastView(scene, course.path);
+  const [scenery, carModel] = await Promise.all([flat ? null : createCoastView(scene, course.path), loadCarModel()]);
 
   const car = new Car(world, cars.test);
   car.place(course.start.pos, course.start.quat);
-  const view = new CarView(scene, car);
+  const view = new CarView(scene, car, carModel);
   const chase = new ChaseCamera(camera, car, course.path);
   const hud = new Hud(document.getElementById('hud'), car.spec);
   const input = new Input();

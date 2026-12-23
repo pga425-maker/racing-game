@@ -5,3 +5,5 @@ reference/
 .claude/settings.local.json
 *.log
 .DS_Store
+*.blend
+*.blend1
